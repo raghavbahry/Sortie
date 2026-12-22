@@ -131,8 +131,7 @@ input[type=range]:disabled{opacity:.35}
   <div class="wrap"><div class="seg" role="tablist" id="tablist">
     <button role="tab" id="t-flight" aria-controls="p-flight" aria-selected="true">Flight</button>
     <button role="tab" id="t-aircraft" aria-controls="p-aircraft" aria-selected="false">Aircraft</button>
-    <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Videos</button>
-    <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
+    <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Export</button>
     <button role="tab" id="t-motion" aria-controls="p-motion" aria-selected="false">Motion</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
   </div></div>
@@ -192,9 +191,25 @@ input[type=range]:disabled{opacity:.35}
 #vr-pv{width:100%;margin-top:12px;border-radius:10px;background:#000}
 #vr-pv[hidden]{display:none}
 #vid-form select{width:100%;min-height:44px;border-radius:12px;background:var(--deck);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font:inherit;font-size:15px}
-#vid-form .opts{margin-top:10px}
+#vid-form .opts,#vid-out .opts{margin-top:10px}
+#setup{scroll-margin-top:84px}
+.subh{margin-top:18px!important;font-size:17px!important}
 #vid-cap{margin-top:6px;color:var(--ink)}
 #vid-cap:empty{display:none}
+</style>
+
+<style>
+.lenv{font-weight:500;color:var(--dim);margin-left:6px;font-variant-numeric:tabular-nums}
+.ticks{display:flex;justify-content:space-between;color:var(--faint);font-size:12px;margin-top:-4px;font-variant-numeric:tabular-nums}
+#aud-form .opts{margin-top:12px}
+#aud-form select{width:100%;min-height:44px;border-radius:12px;background:var(--deck);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font:inherit;font-size:15px}
+#aud-est{margin-top:12px}
+#ar-pv{width:100%;margin-top:12px}
+#ar-card{scroll-margin-top:84px}
+#ar-pv[hidden]{display:none}
+.amsteps{display:block;margin:6px 0 0;padding-left:20px;color:var(--dim);font-size:15px;max-width:62ch}
+.amsteps li{margin:4px 0;display:list-item}
+@media(max-width:420px){.tabs .seg button{font-size:13.5px;padding:0 2px}}
 </style>
 <section class="panel" id="p-videos" role="tabpanel" aria-labelledby="t-videos" hidden>
   <div class="grp" id="vr-card" hidden>
@@ -210,34 +225,6 @@ input[type=range]:disabled{opacity:.35}
     </div>
     <video id="vr-pv" controls playsinline hidden></video>
   </div>
-  <div class="grp">
-    <h2>Set up a flight</h2>
-    <p class="lead">Pick the flight, press Render and walk away. It flies the whole thing on its own, from a cold engine on the stand through taxi, take-off, cloud, cruise, approach and landing to shutdown, and builds the video without you watching. Nothing loops and no two flights are the same.</p>
-    <div id="vid-form"></div>
-    <p class="hint" id="vid-est"></p>
-    <p class="hint" id="vid-cap"></p>
-    <div class="btns"><button class="btn pri" id="vid-go">Render video</button><button class="btn" id="vid-live">Watch it live</button><button class="btn" id="vid-savep">Save as preset</button></div>
-  </div>
-  <div class="grp"><h2>Presets</h2><p class="lead">Each one sets up the aircraft and the flight. Your sound settings stay as they are.</p><div class="rlist" id="recipes"></div></div>
-  <div class="grp">
-    <h3>Rendering</h3>
-    <p class="hint">Rendering draws every frame offline, faster than real time on a computer, and writes an MP4. You can switch to other tabs while it works, but keep this page open. Phones pause pages in the background, so render long videos on a computer.<span class="in-claude"> Saving the file needs you signed in to Claude.</span></p>
-  </div>
-</section>
-<style>
-.lenv{font-weight:500;color:var(--dim);margin-left:6px;font-variant-numeric:tabular-nums}
-.ticks{display:flex;justify-content:space-between;color:var(--faint);font-size:12px;margin-top:-4px;font-variant-numeric:tabular-nums}
-#aud-form .opts{margin-top:12px}
-#aud-form select{width:100%;min-height:44px;border-radius:12px;background:var(--deck);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font:inherit;font-size:15px}
-#aud-est{margin-top:12px}
-#ar-pv{width:100%;margin-top:12px}
-#ar-card{scroll-margin-top:84px}
-#ar-pv[hidden]{display:none}
-.amsteps{display:block;margin:6px 0 0;padding-left:20px;color:var(--dim);font-size:15px;max-width:62ch}
-.amsteps li{margin:4px 0;display:list-item}
-@media(max-width:420px){.tabs .seg button{font-size:13.5px;padding:0 2px}}
-</style>
-<section class="panel" id="p-audio" role="tabpanel" aria-labelledby="t-audio" hidden>
   <div class="grp" id="ar-card" hidden>
     <h3 id="ar-t"></h3>
     <p class="hint" id="ar-s" aria-live="polite"></p>
@@ -246,15 +233,26 @@ input[type=range]:disabled{opacity:.35}
     <div id="ar-done" hidden><div class="btns"><button class="btn pri" id="ar-save">Save audio</button><button class="btn" id="ar-play">Play it here</button><button class="btn" id="ar-discard">Discard</button></div><p class="hint" id="ar-msg"></p></div>
     <audio id="ar-pv" controls hidden></audio>
   </div>
-  <div class="grp">
-    <h2>Make an audio track</h2>
-    <p class="lead">A whole flight as sound only, up to ten hours, for Apple Music or any player. It uses your sound settings, the same as videos, and nothing in it loops.</p>
+  <div class="grp" id="outset">
+    <h2>Length and quality</h2>
+    <p class="lead">Set these first. The presets and your own flight both use them.</p>
+    <h3 class="subh">Video</h3>
+    <div id="vid-out"></div>
+    <p class="hint" id="vid-est"></p>
+    <p class="hint" id="vid-cap"></p>
+    <h3 class="subh">Audio</h3>
     <div id="aud-form"></div>
     <p class="hint" id="aud-est"></p>
-    <div class="btns"><button class="btn pri" id="aud-go">Make audio</button></div>
+  </div>
+  <div class="grp"><h2>Presets</h2><p class="lead">Each one sets the aircraft, time of day, weather and radio. Your sound settings stay as they are.</p><div class="rlist" id="recipes"></div></div>
+  <div class="grp" id="setup">
+    <h2>Your own flight</h2>
+    <p class="lead">It flies the whole thing on its own, from a cold engine on the stand through taxi, take-off, cloud, cruise, approach and landing to shutdown. Nothing loops and no two flights are the same.</p>
+    <div id="vid-form"></div>
+    <div class="btns"><button class="btn pri" id="vid-go">Make video</button><button class="btn pri" id="aud-go">Make audio</button><button class="btn" id="vid-live">Watch it live</button><button class="btn" id="vid-savep">Save as preset</button></div>
   </div>
   <div class="grp">
-    <h3>Getting it into Apple Music</h3>
+    <h3>Getting audio into Apple Music</h3>
     <p class="hint">The iPhone cannot add files to the Music app on its own. It needs a Mac or PC.</p>
     <ol class="amsteps">
       <li>Tap Save audio and choose Save to Files (iCloud Drive), or AirDrop the tracks to your Mac.</li>
@@ -263,6 +261,10 @@ input[type=range]:disabled{opacity:.35}
       <li>Without Sync Library, connect the iPhone, select it in Finder and sync Music.</li>
     </ol>
     <p class="hint">The one-hour tracks are made to play back to back with no gap, as one album with cover art. For sleep: Cruise only, Radio off.</p>
+  </div>
+  <div class="grp">
+    <h3>Making videos and audio</h3>
+    <p class="hint">Both are built offline, faster than real time, and you do not have to watch. Keep Sortie open on screen: phones pause pages in the background. Long videos are best made on a computer.<span class="in-claude"> Saving the file needs you signed in to Claude.</span></p>
   </div>
 </section>
 
@@ -6036,8 +6038,9 @@ $('e-buffet').addEventListener('click', () => send({ t: 'ev', n: 'buffet' }));
 $('e-chop').addEventListener('click', () => send({ t: 'ev', n: 'chop' }));
 
 // tabs
-const TABS = ['flight', 'aircraft', 'videos', 'audio', 'motion', 'settings'];
+const TABS = ['flight', 'aircraft', 'videos', 'motion', 'settings'];
 function showTab(t, focus) {
+  if (t === 'audio') t = 'videos';
   if (!TABS.includes(t)) t = 'flight';
   st.tab = t; save();
   TABS.forEach(k => { const on = k === t; $('t-' + k).setAttribute('aria-selected', on); $('t-' + k).tabIndex = on ? 0 : -1; $('p-' + k).hidden = !on; });
@@ -6249,8 +6252,9 @@ function flightCfg(set) {
 function phaseName(F, t) { const ph = F.A.ph[Math.min(F.N - 1, Math.round(t / F.DT))]; if (ph !== 5) return PHN[ph]; const s = flightAt(F, t); if (F.full && t < F.T.c0 + 60) return F.layer === 'above' && s.alt > F.cb && s.alt < F.ct ? 'Climbing through cloud' : 'Climbing'; if (F.full && t > F.T.fin) return 'On final'; if (F.full && t > F.T.desc) return F.layer === 'above' && s.alt > F.cb && s.alt < F.ct ? 'Descending through cloud' : 'Approach'; return F.cells.some(c => t > c.t && t < c.t + c.len) ? 'Cruising through a storm' : 'Cruising'; }
 const rcShow = (title, line, pct) => { $('vr-card').hidden = false; $('vr-t').textContent = title; $('vr-s').textContent = line; $('vr-bar').style.width = (pct * 100).toFixed(1) + '%'; };
 
-async function renderVideo() {
-  if (VID.job) return;
+async function renderVideo(title) {
+  if (VID.job || (typeof AUD !== 'undefined' && AUD.job)) return;
+  title = typeof title === 'string' ? title : '';
   const set = Object.assign({}, st.vset), dur = set.len * 60, fps = 30, [W, H] = set.q === '1080' ? [1920, 1080] : [1280, 720];
   const codecs = canEncode() ? await pickCodecs(W, H) : null;
   if (!codecs) { // no offline encoder here: fly it live and record in real time
@@ -6258,14 +6262,15 @@ async function renderVideo() {
   }
   const cfg = flightCfg(set), seed = (Math.random() * 4294967295) >>> 0, R = mulberry(seed ^ 0x5bd1e995);
   const job = VID.job = { t0: performance.now() }; VID.cancel = false; VID.blob = null;
-  $('vr-done').hidden = true; $('vr-stop').hidden = false; $('vid-go').disabled = true;
+  $('vr-done').hidden = true; $('vr-stop').hidden = false; $('vid-go').disabled = true; $('aud-go').disabled = true;
+  try { $('vr-card').hidden = false; $('vr-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
   if (running) await toggle();
   if (DIR.live) dirStopLive();
   if (V.open) closeView();
   const keepP = st.preset, keepPl = JSON.stringify({ nEng: st.nEng, type: st.type, blades: st.blades, weight: st.weight, bite: st.bite, mph: st.mph, canopy: st.canopy });
   applyPlane(set.plane, true);
   let wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch (e) {}
-  const finish = () => { V.render = false; V.fixed = null; V.F = null; V.fs = null; V.clock0 = null; V.tod = null; V.hdg = 0; V.scene = st.vscene || 'auto'; st.preset = keepP; Object.assign(st, JSON.parse(keepPl)); vResize(); syncUI(); VID.job = null; $('vr-stop').hidden = true; $('vid-go').disabled = false; try { if (wl) wl.release(); } catch (e) {} };
+  const finish = () => { V.render = false; V.fixed = null; V.F = null; V.fs = null; V.clock0 = null; V.tod = null; V.hdg = 0; V.scene = st.vscene || 'auto'; st.preset = keepP; Object.assign(st, JSON.parse(keepPl)); vResize(); syncUI(); VID.job = null; $('vr-stop').hidden = true; $('vid-go').disabled = false; $('aud-go').disabled = false; try { if (wl) wl.release(); } catch (e) {} };
   try {
     rcShow('Planning the flight', 'Running the flight model.', 0); await yieldNow();
     const F = buildFlight(cfg, seed); V.F = F; V.li = {}; V.hi = {};
@@ -6332,7 +6337,7 @@ async function renderVideo() {
     rcShow('Finishing', 'Writing the file.', 1);
     await venc.flush(); await aenc.flush(); venc.close(); aenc.close(); muxer.finalize();
     const blob = new Blob(sink.parts, { type: 'video/mp4' });
-    const name = `Sortie ${planeOf(set.plane).name} ${set.full ? 'full flight' : 'cruise'} ${set.len} min.mp4`.replace(/[^\w .-]/g, '');
+    const name = `Sortie ${title || planeOf(set.plane).name + (set.full ? ' full flight' : ' cruise')} ${set.len} min`.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim() + '.mp4';
     const el = (performance.now() - job.t0) / 1000;
     finish();
     VID.blob = blob; VID.name = name;
@@ -6365,51 +6370,56 @@ function applyPlane(id, quiet) {
 const segRow = (k, label, opts) => `<div class="opts"><div class="lbl">${label}</div><div class="seg" data-vs="${k}">${opts.map(o => `<button data-v="${o[0]}" aria-pressed="false">${o[1]}</button>`).join('')}</div></div>`;
 function vidForm() {
   $('vid-form').innerHTML = segRow('full', 'Flight', [[1, 'Start-up to shutdown'], [0, 'Cruise only']])
-    + segRow('len', 'Length', (st.vset.full ? [15, 20, 30, 45, 60] : [10, 15, 20, 30, 45, 60]).map(m => [m, m + ' min']))
     + `<div class="opts"><div class="lbl"><label for="vid-plane">Aircraft</label></div><select id="vid-plane">${PRESETS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>`
     + segRow('tod', 'Time of day', TODS) + segRow('wx', 'Weather', WXS) + segRow('layer', 'Cloud', [['above', 'Fly above it'], ['below', 'Fly below it']])
-    + segRow('radio', 'Radio', [['off', 'Off'], ['rare', 'Quiet'], ['occ', 'Normal'], ['busy', 'Busy']]) + segRow('route', 'Route', [[0, 'Mostly straight'], [1, 'Some turns'], [2, 'Lots of vectors']])
+    + segRow('radio', 'Radio', [['off', 'Off'], ['rare', 'Quiet'], ['occ', 'Normal'], ['busy', 'Busy']]) + segRow('route', 'Route', [[0, 'Mostly straight'], [1, 'Some turns'], [2, 'Lots of vectors']]);
+  $('vid-out').innerHTML = segRow('len', 'Length', (st.vset.full ? [15, 20, 30, 45, 60] : [10, 15, 20, 30, 45, 60]).map(m => [m, m + ' min']))
     + segRow('q', 'Quality', [['720', '720p'], ['1080', '1080p']]) + segRow('detail', 'Cockpit detail', [['full', 'Full, with shadows'], ['fast', 'Faster']]);
   vidSync();
 }
 function vidSync() {
   if (!st.vset.full && ![10, 15, 20, 30, 45, 60].includes(st.vset.len)) st.vset.len = 30;
   if (st.vset.full && st.vset.len < 15) st.vset.len = 15;
-  document.querySelectorAll('#vid-form .seg[data-vs]').forEach(sg => { const k = sg.dataset.vs; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(st.vset[k]) === b.dataset.v)); });
+  document.querySelectorAll('#vid-form .seg[data-vs], #vid-out .seg[data-vs]').forEach(sg => { const k = sg.dataset.vs; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(st.vset[k]) === b.dataset.v)); });
   const sel = $('vid-plane'); if (sel) sel.value = st.vset.plane;
+  try { audSync(); } catch (e) {} // the audio summary names the flight, so it follows the setup
   const mins = st.vset.len, mb = Math.round(mins * 60 * (st.vset.q === '1080' ? 6.2 : 3.7) / 8);
   $('vid-est').textContent = `About ${mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'}. Uses your sound settings: texture, bass, vortices, loose gear, levels and throttle.` + (matchMedia('(pointer:coarse)').matches && mins * (st.vset.q === '1080' ? 2 : 1) >= 20 ? ' That is a lot for a phone to hold. Render long videos on a computer.' : '');
 }
-$('vid-form').addEventListener('click', e => {
+const vidClick = e => {
   const b = e.target.closest('.seg[data-vs] button'); if (!b) return;
   const k = b.closest('.seg').dataset.vs, raw = b.dataset.v; st.vset[k] = /^\d+$/.test(raw) && k !== 'q' ? +raw : raw;
   if (k === 'full') { save(); vidForm(); return; }
   save(); vidSync();
-});
-$('vid-form').addEventListener('change', e => { if (e.target.id === 'vid-plane') { st.vset.plane = e.target.value; applyPlane(st.vset.plane); save(); } });
-$('vid-go').addEventListener('click', renderVideo);
+  if (k === 'radio' && typeof audRecal === 'function') audRecal();
+};
+$('vid-form').addEventListener('click', vidClick); $('vid-out').addEventListener('click', vidClick);
+$('vid-form').addEventListener('change', e => { if (e.target.id === 'vid-plane') { st.vset.plane = e.target.value; applyPlane(st.vset.plane); save(); if (typeof audRecal === 'function') audRecal(); } });
+$('vid-go').addEventListener('click', () => renderVideo());
 $('vid-live').addEventListener('click', async () => { applyPlane(st.vset.plane); const cfg = flightCfg(st.vset); openView(); await dirStartLive(cfg); vSync(); vShowUI(true); });
 $('vid-savep').addEventListener('click', () => {
   const name = `${planeOf(st.vset.plane).name}, ${TODS.find(x => x[0] === st.vset.tod)[1].toLowerCase()}, ${WXS.find(x => x[0] === st.vset.wx)[1].toLowerCase()}`;
   st.vpre.unshift({ id: 'u' + Date.now(), name, set: Object.assign({}, st.vset), mine: 1 }); st.vpre = st.vpre.slice(0, 12); save(); vidPresets();
 });
 function vidPresets() {
-  const card = p => `<div class="rc"><h3>${p.name}</h3>${p.blurb ? `<p class="hint">${p.blurb}</p>` : ''}<p class="rmeta">${planeOf(p.set.plane).name}, ${p.set.full ? 'start-up to shutdown' : 'cruise only'}</p><div class="btns"><button class="btn" data-pr="${p.id}" data-a="use">Use this setup</button><button class="btn pri" data-pr="${p.id}" data-a="go">Render</button>${p.mine ? `<button class="btn" data-pr="${p.id}" data-a="del">Delete</button>` : ''}</div></div>`;
+  const card = p => `<div class="rc"><h3>${p.name}</h3>${p.blurb ? `<p class="hint">${p.blurb}</p>` : ''}<p class="rmeta">${planeOf(p.set.plane).name}, ${p.set.full ? 'start-up to shutdown' : 'cruise only'}</p><div class="btns"><button class="btn pri" data-pr="${p.id}" data-a="go">Make video</button><button class="btn pri" data-pr="${p.id}" data-a="aud">Make audio</button><button class="btn" data-pr="${p.id}" data-a="use">Edit</button>${p.mine ? `<button class="btn" data-pr="${p.id}" data-a="del">Delete</button>` : ''}</div></div>`;
   $('recipes').innerHTML = st.vpre.map(card).join('') + PRESET_FLIGHTS.map(card).join('');
 }
 $('recipes').addEventListener('click', e => {
   const b = e.target.closest('button[data-pr]'); if (!b) return;
   const p = st.vpre.find(x => x.id === b.dataset.pr) || PRESET_FLIGHTS.find(x => x.id === b.dataset.pr); if (!p) return;
   if (b.dataset.a === 'del') { st.vpre = st.vpre.filter(x => x.id !== p.id); save(); vidPresets(); return; }
-  Object.assign(st.vset, p.set); applyPlane(st.vset.plane); save(); vidForm();
-  if (b.dataset.a === 'go') renderVideo(); else $('vid-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // a preset sets the flight; length and quality stay as set above
+  const fl = Object.assign({}, p.set); delete fl.len; delete fl.q; delete fl.detail;
+  Object.assign(st.vset, fl); applyPlane(st.vset.plane); save(); vidForm(); if (typeof audRecal === 'function') audRecal();
+  if (b.dataset.a === 'go') renderVideo(p.name); else if (b.dataset.a === 'aud') renderAudio(p.name); else $('setup').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 vidForm(); vidPresets();
 if (!IN_CLAUDE) document.querySelectorAll('.in-claude').forEach(e => e.remove());
-if (!canEncode()) $('vid-cap').textContent = 'This browser cannot render offline, so Render records the flight in real time instead: a 30-minute video takes 30 minutes with the screen on. Chrome or Edge on a computer renders several times faster, in the background.';
+if (!canEncode()) $('vid-cap').textContent = 'This browser cannot render offline, so Make video records the flight in real time instead: a 30-minute video takes 30 minutes with the screen on. Chrome or Edge on a computer renders several times faster, in the background.';
 
 // ---------------------------------------------------------------- audio files: long tracks for Apple Music, up to 10 hours
-const ASET_DEF = { len: 480, full: 0, plane: 'lanc', wx: 'mine', radio: 'off', route: 0, kbps: 128, split: 1 };
+const ASET_DEF = { len: 480, kbps: 128, split: 1 }; // the flight itself comes from the shared setup (st.vset)
 st.aset = Object.assign({}, ASET_DEF, st.aset || {});
 const AUD = { job: null, cancel: false, files: [], speed: 0, speedKey: '', url: null, partSec: 3600 };
 const SR_A = 48000; // one-hour tracks are exactly 168750 AAC packets
@@ -6469,10 +6479,10 @@ async function coverArt(plane, line) {
 
 // how fast this device runs the sound engine, for the time estimate
 function audCalibrate() {
-  const key = [st.aset.plane, st.aset.radio].join();
+  const key = [st.vset.plane, st.vset.radio].join();
   if (AUD.speed && AUD.speedKey === key) return AUD.speed;
   try {
-    const p = planeOf(st.aset.plane), d = new SortieDSP(SR_A), n = 2400, L = new Float32Array(n), R = new Float32Array(n);
+    const p = planeOf(st.vset.plane), d = new SortieDSP(SR_A), n = 2400, L = new Float32Array(n), R = new Float32Array(n);
     d.setParams(Object.assign(params(), { nEng: p.nEng, type: p.type, blades: p.blades, weight: p.weight / 100, bite: p.bite / 100, mph: p.mph, canopy: p.canopy || 0, startup: 0, live: 0, thunder: 0, fade: 1, amb: 1, throttle: 0.62, spdOv: 0.6 }));
     d.start();
     // warm up first so the engine runs at full speed, then time the best of three half-second runs
@@ -6484,15 +6494,16 @@ function audCalibrate() {
 }
 const acShow = (title, line, pct) => { $('ar-card').hidden = false; $('ar-t').textContent = title; $('ar-s').textContent = line; $('ar-bar').style.width = (pct * 100).toFixed(1) + '%'; };
 
-async function renderAudio() {
+async function renderAudio(title) {
   if (AUD.job || VID.job) return;
-  const set = Object.assign({}, st.aset), dur = set.len * 60, kb = set.kbps;
+  title = typeof title === 'string' ? title : '';
+  const set = Object.assign({}, st.vset, { len: st.aset.len, kbps: st.aset.kbps, split: st.aset.split }), dur = set.len * 60, kb = set.kbps;
   const ecfg = { codec: 'mp4a.40.2', sampleRate: SR_A, numberOfChannels: 2, bitrate: kb * 1000 };
   let ok = false; try { ok = typeof AudioEncoder !== 'undefined' && !!(await AudioEncoder.isConfigSupported(ecfg)).supported; } catch (e) {}
   if (!ok) { acShow('This browser cannot make audio files', 'It needs AAC encoding: Safari on iOS 26 or later, or Chrome or Edge on a Mac or Windows computer.', 0); $('ar-stop').hidden = true; $('ar-done').hidden = true; return; }
   const job = AUD.job = { t0: performance.now() }; AUD.cancel = false; AUD.files = [];
   if (AUD.url) { URL.revokeObjectURL(AUD.url); AUD.url = null; } $('ar-pv').hidden = true; $('ar-pv').removeAttribute('src');
-  $('ar-done').hidden = true; $('ar-stop').hidden = false; $('aud-go').disabled = true; $('vid-go').disabled = true;
+  $('ar-done').hidden = true; $('ar-stop').hidden = false; $('aud-go').disabled = true; $('vid-go').disabled = true; $('ar-card').hidden = false;
   if (running) await toggle();
   if (DIR.live) dirStopLive();
   if (V.open) closeView();
@@ -6504,16 +6515,16 @@ async function renderAudio() {
   const finish = () => { st.preset = keepP; Object.assign(st, JSON.parse(keepPl)); syncUI(); AUD.job = null; $('ar-stop').hidden = true; $('aud-go').disabled = false; $('vid-go').disabled = false; document.removeEventListener('visibilitychange', onVis); try { if (wl) wl.release(); } catch (e) {} try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) {} if (io) io.end(); };
   const pl = planeOf(set.plane), mode = set.full ? 'full flight' : 'cruise';
   const nParts = set.split ? Math.max(1, Math.ceil(dur / AUD.partSec - 1e-9)) : 1, stamp = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const album = `Sortie ${pl.name} ${mode}, ${lenLabel(set.len)}, ${stamp}`;
-  const fname = k => safeName(`Sortie ${pl.name} ${mode} ${lenShort(set.len)}` + (nParts > 1 ? ` part ${String(k).padStart(2, '0')}` : '')) + '.m4a';
+  const what = title || `${pl.name} ${mode}`, album = `Sortie ${what}, ${lenLabel(set.len)}, ${stamp}`;
+  const fname = k => safeName(`Sortie ${what} ${lenShort(set.len)}` + (nParts > 1 ? ` part ${String(k).padStart(2, '0')}` : '')) + '.m4a';
   try {
     acShow('Planning the flight', 'Running the flight model.', 0); try { $('ar-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} await yieldNow();
     await opfsClear();
     io = opfsWriter(); if (io) { try { await io.open('probe.m4a'); await io.close('probe.m4a'); } catch (e) { io.end(); io = null; } }
     if (!io) io = memWriter();
-    const cover = await coverArt(pl.name, `${mode === 'cruise' ? 'Cruise' : 'Full flight'}, ${lenLabel(set.len)}`).catch(() => null);
+    const cover = await coverArt(title || pl.name, title ? `${pl.name}, ${lenLabel(set.len)}` : `${mode === 'cruise' ? 'Cruise' : 'Full flight'}, ${lenLabel(set.len)}`).catch(() => null);
     const seed = (Math.random() * 4294967295) >>> 0, R = mulberry(seed ^ 0x9e3779b9);
-    const cfg = flightCfg(Object.assign({}, set, { tod: 'night', layer: 'above' }));
+    const cfg = flightCfg(set);
     const F = buildFlight(cfg, seed);
     let radioOn = set.radio !== 'off';
     if (radioOn) { acShow('Planning the flight', 'Loading the radio voices.', 0); try { await loadBank(); } catch (e) { radioOn = false; } }
@@ -6525,7 +6536,7 @@ async function renderAudio() {
     aenc = new AudioEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); pq.push(M4A.raw(b)); }, error: e => { encErr = e; } });
     aenc.configure(ecfg);
     let part = 0, wr = null, last = null, made = 0;
-    const tagsFor = k => ({ nam: nParts > 1 ? `${pl.name} ${mode}, part ${k} of ${nParts}` : `${pl.name} ${mode}, ${lenLabel(set.len)}`, art: 'Sortie', alb: album, gen: 'Ambient', day: String(new Date().getFullYear()), trk: [k, nParts], pgap: 1, cover });
+    const tagsFor = k => ({ nam: nParts > 1 ? `${what}, part ${k} of ${nParts}` : `${what}, ${lenLabel(set.len)}`, art: 'Sortie', alb: album, gen: 'Ambient', day: String(new Date().getFullYear()), trk: [k, nParts], pgap: 1, cover });
     const openPart = async () => { part++; await io.open(fname(part)); wr = new M4A.Writer(io, { sr: SR_A, ch: 2, bps: kb * 1000, skip: part > 1 ? 1024 : 0, tags: tagsFor(part) }); if (part > 1 && last) wr.add(last); };
     const closePart = async () => { wr.finish(); const f0 = await io.close(fname(part)), f = new File([f0], f0.name, { type: 'audio/mp4' }); AUD.files.push(f); made += f.size; wr = null; };
     const drain = async () => {
@@ -6601,13 +6612,9 @@ $('ar-save').addEventListener('click', audSave);
 $('ar-play').addEventListener('click', () => { const pv = $('ar-pv'); if (!AUD.files.length) return; if (!AUD.url) { AUD.url = URL.createObjectURL(AUD.files[0]); pv.src = AUD.url; } pv.hidden = !pv.hidden; });
 $('ar-discard').addEventListener('click', async () => { AUD.files = []; const pv = $('ar-pv'); pv.pause(); if (AUD.url) { URL.revokeObjectURL(AUD.url); AUD.url = null; } pv.removeAttribute('src'); pv.hidden = true; $('ar-card').hidden = true; await opfsClear(); });
 
-// ---------------- the form
+// ---------------- the form: audio output only; the flight comes from the shared setup
 function audForm() {
   $('aud-form').innerHTML = `<div class="opts"><div class="lbl"><label for="aud-len">Length</label> <span id="aud-lenv" class="lenv"></span></div><input type="range" id="aud-len" min="15" max="600" step="15"><div class="ticks" aria-hidden="true"><span>15 min</span><span>2 h</span><span>4 h</span><span>6 h</span><span>8 h</span><span>10 h</span></div></div>`
-    + segRow('full', 'Flight', [[0, 'Cruise only'], [1, 'Start-up to shutdown']])
-    + `<div class="opts"><div class="lbl"><label for="aud-plane">Aircraft</label></div><select id="aud-plane">${PRESETS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>`
-    + segRow('wx', 'Weather', WXS) + segRow('radio', 'Radio', [['off', 'Off'], ['rare', 'Quiet'], ['occ', 'Normal'], ['busy', 'Busy']])
-    + segRow('route', 'Route', [[0, 'Mostly straight'], [1, 'Some turns'], [2, 'Lots of vectors']])
     + segRow('split', 'Tracks', [[1, 'One-hour tracks'], [0, 'One long track']]) + segRow('kbps', 'Quality', [[128, 'Standard'], [96, 'Smaller files']]);
   $('aud-form').querySelectorAll('.seg[data-vs]').forEach(sg => { sg.dataset.as = sg.dataset.vs; delete sg.dataset.vs; });
   audSync();
@@ -6616,28 +6623,28 @@ function audSync() {
   const a = st.aset, r = $('aud-len'); if (!r) return;
   r.value = a.len; r.style.setProperty('--v', ((a.len - 15) / 585 * 100).toFixed(1) + '%'); $('aud-lenv').textContent = lenLabel(a.len);
   document.querySelectorAll('#aud-form .seg[data-as]').forEach(sg => { const k = sg.dataset.as; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(a[k]) === b.dataset.v)); });
-  const sel = $('aud-plane'); if (sel) sel.value = a.plane;
   const mb = a.len * 60 * a.kbps / 8 / 1024, parts = a.split ? Math.ceil(a.len / 60) : 1;
   const size = mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
   let line = (parts > 1 ? `${parts} tracks of up to an hour, about ${size} in all.` : `One track, about ${size}.`);
   if (!a.split && mb > 200) line += ' Over 200 MB, so Apple Music’s Sync Library will not carry it to your iPhone. Choose One-hour tracks for that.';
-  const sp = AUD.speed && AUD.speedKey === [a.plane, a.radio].join() ? AUD.speed : 0;
-  if (sp) { const mins = Math.max(1, Math.round(a.len / sp)); line += ` Making it takes about ${lenLabel(mins)} on this device.`; }
+  const sp = AUD.speed && AUD.speedKey === [st.vset.plane, st.vset.radio].join() ? AUD.speed : 0;
+  if (sp) { const mins = Math.max(1, Math.round(a.len / sp)); line += ` Making it takes about ${lenLabel(mins)} on this device with the ${planeOf(st.vset.plane).name}.`; }
   if (a.len >= 120) line += ' Keep Sortie open on screen and plugged in while it works.';
   $('aud-est').textContent = line;
 }
+// re-measure when the aircraft or radio changes (a four-engine bomber costs more than a fighter)
+function audRecal() { audSync(); setTimeout(() => { if (!AUD.job && !VID.job && st.tab === 'videos') { audCalibrate(); audSync(); } }, 40); }
 $('aud-form').addEventListener('input', e => { if (e.target.id === 'aud-len') { st.aset.len = +e.target.value; audSync(); } });
-$('aud-form').addEventListener('change', e => { if (e.target.id === 'aud-len') save(); if (e.target.id === 'aud-plane') { st.aset.plane = e.target.value; save(); setTimeout(() => { audCalibrate(); audSync(); }, 30); } });
+$('aud-form').addEventListener('change', e => { if (e.target.id === 'aud-len') save(); });
 $('aud-form').addEventListener('click', e => {
   const b = e.target.closest('.seg[data-as] button'); if (!b) return;
   const k = b.closest('.seg').dataset.as, raw = b.dataset.v; st.aset[k] = /^\d+$/.test(raw) ? +raw : raw; save(); audSync();
-  if (k === 'radio') setTimeout(() => { audCalibrate(); audSync(); }, 30);
 });
-$('aud-go').addEventListener('click', renderAudio);
-// measure this device once the tab is opened, so the estimate is real
-$('t-audio').addEventListener('click', () => setTimeout(() => { if (AUD.job) return; audCalibrate(); audSync(); setTimeout(() => { if (AUD.job) return; AUD.speed = 0; audCalibrate(); audSync(); }, 1500); }, 60));
+$('aud-go').addEventListener('click', () => renderAudio());
+// measure this device when the tab opens, so the estimate is real
+$('t-videos').addEventListener('click', () => setTimeout(() => { if (AUD.job || VID.job) return; audCalibrate(); audSync(); setTimeout(() => { if (AUD.job || VID.job) return; AUD.speed = 0; audCalibrate(); audSync(); }, 1500); }, 60));
 audForm();
-if (st.tab === 'audio') setTimeout(() => { audCalibrate(); audSync(); }, 400);
+if (st.tab === 'videos' || st.tab === 'audio') setTimeout(() => { audCalibrate(); audSync(); }, 400);
 
 if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
 if (inFrame) setMStat('off', 'Motion control is off. Inside Claude’s viewer the phone usually blocks motion sensors, so tap Use motion sensors to check, or use the touch stick.');
