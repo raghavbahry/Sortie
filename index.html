@@ -146,6 +146,17 @@ input[type=range]:disabled{opacity:.35}
 .ev button[aria-pressed=true]{background:var(--red);box-shadow:none;color:#fff}
 .ev button[aria-pressed=true] small{color:#ffe2dd}
 </style>
+<div id="np" hidden><div class="wrap np-in"><div class="np-txt"><b id="np-t"></b><span id="np-s" aria-live="off"></span></div><button class="btn" id="np-view">Cockpit</button><button class="btn pri" id="np-stop">Stop</button></div></div>
+<style>
+#np{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--deck);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+#np[hidden]{display:none}
+.np-in{display:flex;align-items:center;gap:10px}
+.np-txt{flex:1;min-width:0}
+#np-t{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#np-s{display:block;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#np .btn{min-height:40px;padding:0 14px}
+body.np-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+</style>
 <main class="wrap">
 <section class="panel" id="p-flight" role="tabpanel" aria-labelledby="t-flight">
   <div class="grp">
@@ -244,12 +255,12 @@ input[type=range]:disabled{opacity:.35}
     <div id="aud-form"></div>
     <p class="hint" id="aud-est"></p>
   </div>
-  <div class="grp"><h2>Presets</h2><p class="lead">Each one sets the aircraft, time of day, weather and radio. Your sound settings stay as they are.</p><div class="rlist" id="recipes"></div></div>
+  <div class="grp"><h2>Presets</h2><p class="lead">Each one sets the aircraft, time of day, weather and radio. Listen plays it right away, for as long as the Audio length above. Your sound settings stay as they are.</p><div class="rlist" id="recipes"></div></div>
   <div class="grp" id="setup">
     <h2>Your own flight</h2>
     <p class="lead">It flies the whole thing on its own, from a cold engine on the stand through taxi, take-off, cloud, cruise, approach and landing to shutdown. Nothing loops and no two flights are the same.</p>
     <div id="vid-form"></div>
-    <div class="btns"><button class="btn pri" id="vid-go">Make video</button><button class="btn pri" id="aud-go">Make audio</button><button class="btn" id="vid-live">Watch it live</button><button class="btn" id="vid-savep">Save as preset</button></div>
+    <div class="btns"><button class="btn pri" id="vid-listen">Listen</button><button class="btn" id="vid-go">Make video</button><button class="btn" id="aud-go">Make audio</button><button class="btn" id="vid-live">Watch it live</button><button class="btn" id="vid-savep">Save as preset</button></div>
   </div>
   <div class="grp">
     <h3>Getting audio into Apple Music</h3>
@@ -3322,7 +3333,7 @@ const preName = () => (PRESETS.find(p => p.id === st.preset) || { name: 'Custom 
 const media = () => {
   try {
     if (!('mediaSession' in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Sortie', artist: preName(), album: 'Cockpit soundscape' });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: DIR.listen ? DIR.listen.name : 'Sortie', artist: DIR.listen ? 'Sortie' : preName(), album: 'Cockpit soundscape' });
     navigator.mediaSession.setActionHandler('play', () => { if (!running) toggle(); });
     navigator.mediaSession.setActionHandler('pause', () => { if (running) toggle(); });
   } catch (e) {}
@@ -3339,6 +3350,7 @@ async function toggle() {
     lastTm = performance.now();
   } else {
     send({ t: 'stop' }); running = false; wake(false); setTimer(0);
+    if (DIR.listen) { DIR.listen = null; if (DIR.live) dirStopLive(); npHide(); }
     setHead('Shutting down', false); $('detail').textContent = '';
   }
   $('contact').classList.toggle('on', running);
@@ -4538,7 +4550,7 @@ function openView() {
 }
 function closeView() {
   if (V.rec || V.render) return;
-  if (DIR.live) dirStopLive();
+  if (DIR.live && !DIR.listen) dirStopLive(); // listening carries on with the view closed
   V.open = false; $('view').hidden = true; document.body.style.overflow = '';
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
 }
@@ -5909,7 +5921,7 @@ function handAt(F, t, st_) {
 }
 
 // ---------------------------------------------------------------- live autopilot: fly a plan with the live engine
-const DIR = { live: false, F: null, t0: 0, ev: 0, sk: 0, tx: 0, li: {}, cur: null, lastSend: 0, full: false };
+const DIR = { live: false, F: null, t0: 0, ev: 0, sk: 0, tx: 0, li: {}, cur: null, lastSend: 0, full: false, listen: null, lastTick: 0 };
 const MPS400 = 400 * 0.44704;
 const planeOf = id => PRESETS.find(p => p.id === id) || PRESETS[0];
 // a cruise-only plan built from the sliders, for the Autopilot button
@@ -5920,7 +5932,7 @@ function cruiseCfg() {
 async function dirStartLive(cfg) {
   cfg = cfg || cruiseCfg();
   const F = buildFlight(cfg, (Math.random() * 4294967295) >>> 0);
-  DIR.F = F; V.F = F; DIR.full = F.full; DIR.ev = 0; DIR.sk = 0; DIR.tx = 0; DIR.li = {}; V.li = {}; V.hi = {};
+  DIR.F = F; V.F = F; DIR.full = F.full; DIR.ev = 0; DIR.sk = 0; DIR.tx = 0; DIR.li = {}; DIR.lastTick = 0; V.li = {}; V.hi = {};
   V.todA = cfg.scene; V.todB = cfg.scene2 || cfg.scene; V.tod = cfg.scene2 ? 0 : null;
   if (st.atc.on) loadBank().catch(() => {});
   if (F.full) { if (!running) await toggle(); send({ t: 'p', p: { amb: 1, startup: 1 } }); send({ t: 'stop' }); }
@@ -5929,6 +5941,7 @@ async function dirStartLive(cfg) {
   push();
 }
 function dirStopLive() {
+  if (DIR.listen) { DIR.listen = null; npHide(); }
   DIR.live = false; DIR.cur = null; V.F = null; V.fs = null; V.dirBank = null; V.hdg = 0; V.tod = null;
   send({ t: 'p', p: { amb: 0, spdOv: -1, gnd: 0, gs: 0 } }); push();
   const b = $('v-auto'); if (b) b.setAttribute('aria-pressed', 'false');
@@ -5936,7 +5949,14 @@ function dirStopLive() {
 function dirTick(now) {
   if (!DIR.live || !DIR.F) return;
   const F = DIR.F, t = (now - DIR.t0) / 1000;
-  if (t > F.D) { if (F.full) { dirStopLive(); if (running) toggle(); } else dirStartLive(); return; }
+  if (t > F.D) { if (DIR.listen) { listenStop(); return; } if (F.full) { dirStopLive(); if (running) toggle(); } else dirStartLive(); return; }
+  // back from the lock screen or another app: catch up quietly instead of firing everything that was missed
+  if (DIR.lastTick && now - DIR.lastTick > 3000) {
+    while (DIR.ev < F.ev.length && F.ev[DIR.ev].t <= t) { if (F.ev[DIR.ev].n === 'start') send({ t: 'start' }); DIR.ev++; }
+    while (DIR.sk < F.strikes.length && F.strikes[DIR.sk].t <= t) DIR.sk++;
+    while (DIR.tx < F.tx.length && F.tx[DIR.tx].t <= t) DIR.tx++;
+  }
+  DIR.lastTick = now;
   const s = DIR.cur = V.fs = flightAt(F, t); V.ft = t;
   if (F.cfg.scene2) V.tod = sstep((t / F.D - 0.15) / 0.7);
   if (now - DIR.lastSend > 100) { DIR.lastSend = now; send({ t: 'p', p: { throttle: s.thr, spdOv: s.spd / MPS400, gnd: s.gnd, gs: s.spd, bank: s.bank / 30, rain: s.rain, wind: s.wind, thunder: 0, live: 0 } }); }
@@ -5952,7 +5972,7 @@ function dirTick(now) {
   // radio a little ahead so it starts on time
   while (DIR.tx < F.tx.length && F.tx[DIR.tx].t <= t + 1.5) {
     const x = F.tx[DIR.tx++];
-    if (st.atc.on && running && BANK) { const delay = Math.max(0, x.t - t); playScript([x.parts], delay).catch(() => {}); }
+    if ((DIR.listen ? DIR.listen.radio : st.atc.on) && running && BANK) { const delay = Math.max(0, x.t - t); playScript([x.parts], delay).catch(() => {}); }
   }
 }
 
@@ -5963,6 +5983,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
   motionTick(dt, now);
   const stale = now - lastTm > 600;
+  if (DIR.live && !V.open && !V.render) dirTick(now); // listening with the cockpit view closed
   if (V.open && !V.render) { dirTick(now); viewFrame(dt, now); }
   else if (V.render) {}
   else for (let i = 0; i < 3; i++) {
@@ -6402,7 +6423,7 @@ $('vid-savep').addEventListener('click', () => {
   st.vpre.unshift({ id: 'u' + Date.now(), name, set: Object.assign({}, st.vset), mine: 1 }); st.vpre = st.vpre.slice(0, 12); save(); vidPresets();
 });
 function vidPresets() {
-  const card = p => `<div class="rc"><h3>${p.name}</h3>${p.blurb ? `<p class="hint">${p.blurb}</p>` : ''}<p class="rmeta">${planeOf(p.set.plane).name}, ${p.set.full ? 'start-up to shutdown' : 'cruise only'}</p><div class="btns"><button class="btn pri" data-pr="${p.id}" data-a="go">Make video</button><button class="btn pri" data-pr="${p.id}" data-a="aud">Make audio</button><button class="btn" data-pr="${p.id}" data-a="use">Edit</button>${p.mine ? `<button class="btn" data-pr="${p.id}" data-a="del">Delete</button>` : ''}</div></div>`;
+  const card = p => `<div class="rc"><h3>${p.name}</h3>${p.blurb ? `<p class="hint">${p.blurb}</p>` : ''}<p class="rmeta">${planeOf(p.set.plane).name}, ${p.set.full ? 'start-up to shutdown' : 'cruise only'}</p><div class="btns"><button class="btn pri" data-pr="${p.id}" data-a="listen">Listen</button><button class="btn" data-pr="${p.id}" data-a="go">Make video</button><button class="btn" data-pr="${p.id}" data-a="aud">Make audio</button><button class="btn" data-pr="${p.id}" data-a="use">Edit</button>${p.mine ? `<button class="btn" data-pr="${p.id}" data-a="del">Delete</button>` : ''}</div></div>`;
   $('recipes').innerHTML = st.vpre.map(card).join('') + PRESET_FLIGHTS.map(card).join('');
 }
 $('recipes').addEventListener('click', e => {
@@ -6412,7 +6433,7 @@ $('recipes').addEventListener('click', e => {
   // a preset sets the flight; length and quality stay as set above
   const fl = Object.assign({}, p.set); delete fl.len; delete fl.q; delete fl.detail;
   Object.assign(st.vset, fl); applyPlane(st.vset.plane); save(); vidForm(); if (typeof audRecal === 'function') audRecal();
-  if (b.dataset.a === 'go') renderVideo(p.name); else if (b.dataset.a === 'aud') renderAudio(p.name); else $('setup').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (b.dataset.a === 'listen') listenStart(p.name); else if (b.dataset.a === 'go') renderVideo(p.name); else if (b.dataset.a === 'aud') renderAudio(p.name); else $('setup').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 vidForm(); vidPresets();
 if (!IN_CLAUDE) document.querySelectorAll('.in-claude').forEach(e => e.remove());
@@ -6645,6 +6666,44 @@ $('aud-go').addEventListener('click', () => renderAudio());
 $('t-videos').addEventListener('click', () => setTimeout(() => { if (AUD.job || VID.job) return; audCalibrate(); audSync(); setTimeout(() => { if (AUD.job || VID.job) return; AUD.speed = 0; audCalibrate(); audSync(); }, 1500); }, 60));
 audForm();
 if (st.tab === 'videos' || st.tab === 'audio') setTimeout(() => { audCalibrate(); audSync(); }, 400);
+
+// ---------------------------------------------------------------- listen: play a preset or your own flight live, sound only
+const fmtLong = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+async function listenStart(name) {
+  if (VID.job || AUD.job) return;
+  const set = Object.assign({}, st.vset, { len: st.aset.len });
+  const title = name || `${planeOf(set.plane).name}, ${set.full ? 'full flight' : 'cruise'}`;
+  // wake the audio inside the tap, before the planning work
+  try { if (!ctx) await initAudio(); else if (ctx.state !== 'running') await ctx.resume(); } catch (e) {}
+  if (DIR.live) dirStopLive();
+  DIR.listen = { name: title, radio: set.radio !== 'off', len: set.len, planning: true };
+  npShow(); await yieldNow(); await new Promise(r => setTimeout(r, 30));
+  if (!DIR.listen) return;
+  applyPlane(set.plane);
+  if (DIR.listen.radio) loadBank().catch(() => {});
+  await dirStartLive(flightCfg(set));
+  DIR.listen = { name: title, radio: set.radio !== 'off', len: set.len };
+  npShow(); media();
+}
+function listenStop() {
+  const was = !!DIR.listen; DIR.listen = null;
+  if (DIR.live) dirStopLive();
+  npHide(); if (was && running) toggle();
+}
+function npShow() { $('np').hidden = false; document.body.classList.add('np-on'); npTick(); }
+function npHide() { $('np').hidden = true; document.body.classList.remove('np-on'); }
+function npTick() {
+  const L = DIR.listen; if (!L) return;
+  $('np-t').textContent = L.name;
+  if (L.planning || !DIR.F) { $('np-s').textContent = 'Planning the flight.'; return; }
+  const t = Math.max(0, (performance.now() - DIR.t0) / 1000);
+  $('np-s').textContent = `${phaseName(DIR.F, Math.min(t, DIR.F.D))}, ${fmtLong(t)} of ${lenLabel(L.len)}`;
+}
+// keeps the flight going with the cockpit view closed (the frame loop handles it while the page is on screen)
+setInterval(() => { if (DIR.listen) npTick(); if (DIR.live && !V.open && !V.render && document.hidden) dirTick(performance.now()); }, 1000);
+$('np-stop').addEventListener('click', listenStop);
+$('np-view').addEventListener('click', () => { openView(); vSync(); vShowUI(true); });
+$('vid-listen').addEventListener('click', () => listenStart());
 
 if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
 if (inFrame) setMStat('off', 'Motion control is off. Inside Claude’s viewer the phone usually blocks motion sensors, so tap Use motion sensors to check, or use the touch stick.');
