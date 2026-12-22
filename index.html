@@ -132,6 +132,7 @@ input[type=range]:disabled{opacity:.35}
     <button role="tab" id="t-flight" aria-controls="p-flight" aria-selected="true">Flight</button>
     <button role="tab" id="t-aircraft" aria-controls="p-aircraft" aria-selected="false">Aircraft</button>
     <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Videos</button>
+    <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
     <button role="tab" id="t-motion" aria-controls="p-motion" aria-selected="false">Motion</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
   </div></div>
@@ -220,7 +221,48 @@ input[type=range]:disabled{opacity:.35}
   <div class="grp"><h2>Presets</h2><p class="lead">Each one sets up the aircraft and the flight. Your sound settings stay as they are.</p><div class="rlist" id="recipes"></div></div>
   <div class="grp">
     <h3>Rendering</h3>
-    <p class="hint">Rendering draws every frame offline, faster than real time on a computer, and writes an MP4. You can switch to other tabs while it works, but keep this page open. Phones pause pages in the background, so render long videos on a computer. Saving the file needs you signed in to Claude.</p>
+    <p class="hint">Rendering draws every frame offline, faster than real time on a computer, and writes an MP4. You can switch to other tabs while it works, but keep this page open. Phones pause pages in the background, so render long videos on a computer.<span class="in-claude"> Saving the file needs you signed in to Claude.</span></p>
+  </div>
+</section>
+<style>
+.lenv{font-weight:500;color:var(--dim);margin-left:6px;font-variant-numeric:tabular-nums}
+.ticks{display:flex;justify-content:space-between;color:var(--faint);font-size:12px;margin-top:-4px;font-variant-numeric:tabular-nums}
+#aud-form .opts{margin-top:12px}
+#aud-form select{width:100%;min-height:44px;border-radius:12px;background:var(--deck);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font:inherit;font-size:15px}
+#aud-est{margin-top:12px}
+#ar-pv{width:100%;margin-top:12px}
+#ar-card{scroll-margin-top:84px}
+#ar-pv[hidden]{display:none}
+.amsteps{display:block;margin:6px 0 0;padding-left:20px;color:var(--dim);font-size:15px;max-width:62ch}
+.amsteps li{margin:4px 0;display:list-item}
+@media(max-width:420px){.tabs .seg button{font-size:13.5px;padding:0 2px}}
+</style>
+<section class="panel" id="p-audio" role="tabpanel" aria-labelledby="t-audio" hidden>
+  <div class="grp" id="ar-card" hidden>
+    <h3 id="ar-t"></h3>
+    <p class="hint" id="ar-s" aria-live="polite"></p>
+    <div class="bar"><i id="ar-bar"></i></div>
+    <div class="btns"><button class="btn" id="ar-stop">Stop</button></div>
+    <div id="ar-done" hidden><div class="btns"><button class="btn pri" id="ar-save">Save audio</button><button class="btn" id="ar-play">Play it here</button><button class="btn" id="ar-discard">Discard</button></div><p class="hint" id="ar-msg"></p></div>
+    <audio id="ar-pv" controls hidden></audio>
+  </div>
+  <div class="grp">
+    <h2>Make an audio track</h2>
+    <p class="lead">A whole flight as sound only, up to ten hours, for Apple Music or any player. It uses your sound settings, the same as videos, and nothing in it loops.</p>
+    <div id="aud-form"></div>
+    <p class="hint" id="aud-est"></p>
+    <div class="btns"><button class="btn pri" id="aud-go">Make audio</button></div>
+  </div>
+  <div class="grp">
+    <h3>Getting it into Apple Music</h3>
+    <p class="hint">The iPhone cannot add files to the Music app on its own. It needs a Mac or PC.</p>
+    <ol class="amsteps">
+      <li>Tap Save audio and choose Save to Files (iCloud Drive), or AirDrop the tracks to your Mac.</li>
+      <li>On the Mac, drag them into the Music app.</li>
+      <li>With Apple Music’s Sync Library on, they appear on your iPhone by themselves. Sync Library skips files over 200 MB, so keep One-hour tracks on for long ones.</li>
+      <li>Without Sync Library, connect the iPhone, select it in Finder and sync Music.</li>
+    </ol>
+    <p class="hint">The one-hour tracks are made to play back to back with no gap, as one album with cover art. For sleep: Cruise only, Radio off.</p>
   </div>
 </section>
 
@@ -5994,7 +6036,7 @@ $('e-buffet').addEventListener('click', () => send({ t: 'ev', n: 'buffet' }));
 $('e-chop').addEventListener('click', () => send({ t: 'ev', n: 'chop' }));
 
 // tabs
-const TABS = ['flight', 'aircraft', 'videos', 'motion', 'settings'];
+const TABS = ['flight', 'aircraft', 'videos', 'audio', 'motion', 'settings'];
 function showTab(t, focus) {
   if (!TABS.includes(t)) t = 'flight';
   st.tab = t; save();
@@ -6058,6 +6100,87 @@ $('atc-test').addEventListener('click', async () => {
 });
 atcSync();
 
+
+// ---------------------------------------------------------------- M4A writer: AAC in an MP4 file Apple Music is happy with
+// Written by hand so the AAC config is always right (Safari's encoder reports a wrong one), the file carries
+// Apple tags and cover art, and a long recording can be cut into tracks that play back to back without a gap.
+const M4A = (() => {
+  const te = new TextEncoder();
+  const cat = parts => { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o; };
+  const u8 = (...a) => Uint8Array.from(a);
+  const u16 = v => u8((v >>> 8) & 255, v & 255);
+  const u32 = v => u8((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+  const fourcc = s => s.length === 4 && /^[\x20-\x7e]{4}$/.test(s) ? te.encode(s) : Uint8Array.from([...s].map(c => c.charCodeAt(0) & 255));
+  const box = (type, ...parts) => { const body = cat(parts); return cat([u32(body.length + 8), fourcc(type), body]); };
+  const full = (type, ver, flags, ...parts) => box(type, u8(ver, (flags >>> 16) & 255, (flags >>> 8) & 255, flags & 255), ...parts);
+  const zeros = n => new Uint8Array(n);
+  const MATRIX = cat([u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000)]);
+  const SRI = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
+  // AAC-LC AudioSpecificConfig: object type 2, sample rate index, channel count
+  const asc = (sr, ch) => { const i = Math.max(0, SRI.indexOf(sr)); return u8((2 << 3) | (i >> 1), ((i & 1) << 7) | (ch << 3)); };
+  const desc = (tag, body) => cat([u8(tag, body.length), body]);
+  const esds = (sr, ch, bps) => full('esds', 0, 0, desc(3, cat([u16(1), u8(0),
+    desc(4, cat([u8(0x40, 0x15), u8(0, 0x18, 0), u32(bps), u32(bps), desc(5, asc(sr, ch))])), desc(6, u8(2))])));
+  const mp4a = (sr, ch, bps) => box('mp4a', zeros(6), u16(1), zeros(8), u16(ch), u16(16), u16(0), u16(0), u32(sr << 16), esds(sr, ch, bps));
+  const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+  // Apple tags
+  const item = (name, type, val) => box(name, box('data', u32(type), u32(0), val));
+  const txt = (name, s) => item(name, 1, te.encode(s));
+  function ilst(t, skip, count) {
+    const it = [];
+    if (t.nam) it.push(txt('\xa9nam', t.nam));
+    if (t.art) it.push(txt('\xa9ART', t.art), txt('aART', t.art));
+    if (t.alb) it.push(txt('\xa9alb', t.alb));
+    if (t.gen) it.push(txt('\xa9gen', t.gen));
+    if (t.day) it.push(txt('\xa9day', t.day));
+    it.push(txt('\xa9too', t.too || 'Sortie'));
+    if (t.trk) it.push(item('trkn', 0, cat([u16(0), u16(t.trk[0]), u16(t.trk[1]), u16(0)])));
+    if (t.pgap) it.push(item('pgap', 21, u8(1)));
+    if (t.cover) it.push(item('covr', t.cover.png ? 14 : 13, t.cover.bytes));
+    // gapless info, the way iTunes writes it: delay, padding and the real sample count
+    const smpb = ' 00000000 ' + hex(skip, 8) + ' 00000000 ' + hex(count, 16) + ' 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000';
+    it.push(box('----', full('mean', 0, 0, te.encode('com.apple.iTunes')), full('name', 0, 0, te.encode('iTunSMPB')), box('data', u32(1), u32(0), te.encode(smpb))));
+    return box('udta', full('meta', 0, 0, full('hdlr', 0, 0, u32(0), fourcc('mdir'), fourcc('appl'), u32(0), u32(0), u8(0)), box('ilst', ...it)));
+  }
+  const PER = 64; // packets per chunk
+  class Writer {
+    // sink.write(position, bytes); o: { sr, ch, bps, skip, tags }
+    constructor(sink, o) {
+      this.s = sink; this.o = o; this.pos = 0; this.n = 0; this.sz = new Uint32Array(4096); this.co = [];
+      this.w(box('ftyp', fourcc('M4A '), u32(0x200), fourcc('M4A '), fourcc('mp42'), fourcc('isom')));
+      this.mdatAt = this.pos; this.w(cat([u32(0), fourcc('mdat')]));
+    }
+    w(b) { this.s.write(this.pos, b); this.pos += b.length; }
+    add(p) {
+      if (this.n % PER === 0) this.co.push(this.pos);
+      if (this.n >= this.sz.length) { const z = new Uint32Array(this.sz.length * 2); z.set(this.sz); this.sz = z; }
+      this.sz[this.n++] = p.length; this.w(p);
+    }
+    get seconds() { return Math.max(0, this.n * 1024 - (this.o.skip || 0)) / this.o.sr; }
+    finish() {
+      const { sr, ch, bps } = this.o, skip = Math.min(this.o.skip || 0, this.n * 1024), media = this.n * 1024, shown = media - skip;
+      this.s.write(this.mdatAt, u32(this.pos - this.mdatAt));
+      const nCh = this.co.length, rem = this.n % PER, stsc = [u32(1), u32(Math.min(PER, this.n)), u32(1)];
+      if (rem && nCh > 1) stsc.push(u32(nCh), u32(rem), u32(1));
+      const stbl = box('stbl', full('stsd', 0, 0, u32(1), mp4a(sr, ch, bps)), full('stts', 0, 0, u32(1), u32(this.n), u32(1024)),
+        full('stsc', 0, 0, u32(stsc.length / 3), ...stsc),
+        full('stsz', 0, 0, u32(0), u32(this.n), new Uint8Array(new Uint32Array(this.sz.subarray(0, this.n)).map(v => ((v & 255) << 24) | ((v >>> 8 & 255) << 16) | ((v >>> 16 & 255) << 8) | (v >>> 24)).buffer)),
+        full('stco', 0, 0, u32(nCh), ...this.co.map(u32)));
+      const minf = box('minf', full('smhd', 0, 0, u16(0), u16(0)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+      const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(sr), u32(media), u16(0x55c4), u16(0)),
+        full('hdlr', 0, 0, u32(0), fourcc('soun'), zeros(12), te.encode('SoundHandler\0')), minf);
+      const trak = box('trak', full('tkhd', 0, 7, u32(0), u32(0), u32(1), u32(0), u32(shown), zeros(8), u16(0), u16(1), u16(0x0100), u16(0), MATRIX, u32(0), u32(0)),
+        box('edts', full('elst', 0, 0, u32(1), u32(shown), u32(skip), u32(0x10000))), mdia);
+      const moov = box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(sr), u32(shown), u32(0x10000), u16(0x0100), zeros(10), MATRIX, zeros(24), u32(2)),
+        trak, ilst(this.o.tags || {}, skip, shown));
+      this.w(moov);
+      return this.pos;
+    }
+  }
+  // some encoders hand back ADTS frames: strip the header so the file holds raw AAC
+  const raw = p => (p.length > 7 && p[0] === 0xff && (p[1] & 0xf6) === 0xf0) ? p.subarray((p[1] & 1) ? 7 : 9) : p;
+  return { Writer, asc, raw };
+})();
 
 // ---------------------------------------------------------------- videos: set up a flight, render it in the background, save it
 const VSET_DEF = { full: 1, len: 30, plane: 'spit', tod: 'night', wx: 'mine', layer: 'above', radio: 'occ', route: 1, q: '720', detail: 'full' };
@@ -6165,7 +6288,9 @@ async function renderVideo() {
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.StreamTarget({ onData: sink.onData, chunked: true, chunkSize: 8 * 1048576 }), video: { codec: codecs.v.mux, width: W, height: H, frameRate: fps }, audio: { codec: codecs.a.mux, numberOfChannels: 2, sampleRate: 48000 }, fastStart: false, firstTimestampBehavior: 'offset' });
     let encErr = null;
     const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { encErr = e; } });
-    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { encErr = e; } });
+    // Safari reports a wrong AAC config (an esds box), which makes a silent track: always write the real one
+    const fixA = m => codecs.a.mux === 'aac' && m && m.decoderConfig ? Object.assign({}, m, { decoderConfig: Object.assign({}, m.decoderConfig, { description: M4A.asc(48000, 2) }) }) : m;
+    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, fixA(m)), error: e => { encErr = e; } });
     venc.configure(codecs.v.cfg); aenc.configure(codecs.a.cfg);
     const spf = 48000 / fps, L = new Float32Array(spf), Rb = new Float32Array(spf), N = Math.round(dur * fps);
     let ei = 0, si = 0, ci = 0, shut = false, thumbT = 0, lastY = performance.now();
@@ -6280,9 +6405,241 @@ $('recipes').addEventListener('click', e => {
   if (b.dataset.a === 'go') renderVideo(); else $('vid-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 vidForm(); vidPresets();
+if (!IN_CLAUDE) document.querySelectorAll('.in-claude').forEach(e => e.remove());
 if (!canEncode()) $('vid-cap').textContent = 'This browser cannot render offline, so Render records the flight in real time instead: a 30-minute video takes 30 minutes with the screen on. Chrome or Edge on a computer renders several times faster, in the background.';
 
-if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
+// ---------------------------------------------------------------- audio files: long tracks for Apple Music, up to 10 hours
+const ASET_DEF = { len: 480, full: 0, plane: 'lanc', wx: 'mine', radio: 'off', route: 0, kbps: 128, split: 1 };
+st.aset = Object.assign({}, ASET_DEF, st.aset || {});
+const AUD = { job: null, cancel: false, files: [], speed: 0, speedKey: '', url: null, partSec: 3600 };
+const SR_A = 48000; // one-hour tracks are exactly 168750 AAC packets
+const lenLabel = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h` + (m % 60 ? ` ${m % 60} min` : '');
+const lenShort = m => m < 60 ? `${m}min` : `${Math.floor(m / 60)}h` + (m % 60 ? `${m % 60}m` : '');
+const safeName = s => s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim();
+
+// files go to the device's private storage through a small worker, so a 10-hour track never has to sit in memory
+const OPFS_W = `let h=null;onmessage=async e=>{const m=e.data;try{if(m.t==='open'){const r=await navigator.storage.getDirectory();const d=await r.getDirectoryHandle('sortie-audio',{create:true});if(h){try{h.close()}catch(x){}}const f=await d.getFileHandle(m.name,{create:true});h=await f.createSyncAccessHandle();h.truncate(0);postMessage({t:'ok',id:m.id})}else if(m.t==='w'){const b=new Uint8Array(m.b);const n=h.write(b,{at:m.at});if(n!==b.length)throw new Error('The phone is out of space')}else if(m.t==='close'){h.flush();h.close();h=null;postMessage({t:'ok',id:m.id})}}catch(err){postMessage({t:'err',id:m.id,e:String(err&&err.message||err)})}};`;
+async function opfsDir() { try { if (!navigator.storage || !navigator.storage.getDirectory) return null; const r = await navigator.storage.getDirectory(); return await r.getDirectoryHandle('sortie-audio', { create: true }); } catch (e) { return null; } }
+async function opfsClear() { const d = await opfsDir(); if (!d) return; try { const names = []; for await (const k of d.keys()) names.push(k); for (const k of names) await d.removeEntry(k).catch(() => {}); } catch (e) {} }
+function opfsWriter() {
+  let w; try { w = new Worker(URL.createObjectURL(new Blob([OPFS_W], { type: 'application/javascript' }))); } catch (e) { return null; }
+  let id = 0, err = null; const wait = new Map();
+  w.onmessage = e => { const m = e.data; if (m.t === 'err') err = m.e; const f = wait.get(m.id); if (f) { wait.delete(m.id); f(m); } };
+  const call = (t, extra) => new Promise(res => { const k = ++id; wait.set(k, res); w.postMessage(Object.assign({ t, id: k }, extra)); });
+  const CAP = 1 << 20; let buf = new Uint8Array(CAP), at = 0, len = 0;
+  const flush = () => { if (!len) return; const b = buf.slice(0, len).buffer; w.postMessage({ t: 'w', at, b }, [b]); at += len; len = 0; };
+  return {
+    get err() { return err; },
+    async open(name) { flush(); at = 0; len = 0; const r = await call('open', { name }); if (r.t === 'err') throw new Error(r.e); },
+    write(pos, b) {
+      if (pos === at + len && len + b.length <= CAP) { buf.set(b, len); len += b.length; return; }
+      flush(); at = pos;
+      if (b.length > CAP) { const c = b.slice().buffer; w.postMessage({ t: 'w', at: pos, b: c }, [c]); at = pos + b.length; } else { buf.set(b, 0); len = b.length; }
+    },
+    async close(name) { flush(); const r = await call('close'); if (r.t === 'err') throw new Error(r.e); if (err) throw new Error(err); const d = await opfsDir(); return await (await d.getFileHandle(name)).getFile(); },
+    end() { try { w.terminate(); } catch (e) {} }
+  };
+}
+// fallback when private storage is not available: keep the file in memory
+function memWriter() {
+  let sink = null;
+  return { err: null, async open() { sink = chunkSink(); }, write(pos, b) { sink.onData(b, pos); }, async close(name) { return new File(sink.parts, name, { type: 'audio/mp4' }); }, end() {} };
+}
+
+// cover art: the instrument-dial propeller, the aircraft and the length
+async function coverArt(plane, line) {
+  const S = 600, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#1f251f'; g.fillRect(0, 0, S, S);
+  const cx = S / 2, cy = S * 0.42, r = S * 0.27;
+  g.strokeStyle = '#ece7d8'; g.lineWidth = S * 0.016; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  for (let i = 0; i < 21; i++) { const a = (-135 + i * 13.5) * Math.PI / 180, big = i % 5 === 0, l = S * (big ? 0.04 : 0.02), rr = r - S * 0.028; g.lineWidth = S * (big ? 0.009 : 0.005); g.beginPath(); g.moveTo(cx + Math.sin(a) * rr, cy - Math.cos(a) * rr); g.lineTo(cx + Math.sin(a) * (rr - l), cy - Math.cos(a) * (rr - l)); g.stroke(); }
+  g.fillStyle = '#ece7d8';
+  for (let k = 0; k < 3; k++) {
+    const a = (k * 120 - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); g.beginPath();
+    for (let t = 0; t <= 30; t++) { const u = t / 30, w = S * 0.042 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + S * 0.009, d = S * 0.022 + u * S * 0.19; g.lineTo(cx + ca * d - sa * w, cy + sa * d + ca * w); }
+    for (let t = 30; t >= 0; t--) { const u = t / 30, w = S * 0.022 * Math.sin(Math.PI * Math.min(1, u * 1.15)), d = S * 0.022 + u * S * 0.19; g.lineTo(cx + ca * d + sa * w, cy + sa * d - ca * w); }
+    g.fill();
+  }
+  g.fillStyle = '#e2483b'; g.beginPath(); g.arc(cx, cy, S * 0.038, 0, 7); g.fill();
+  g.fillStyle = '#ece7d8'; g.textAlign = 'center'; g.font = `700 ${S * 0.072}px Archivo, system-ui, sans-serif`; g.fillText(plane, cx, S * 0.83);
+  g.fillStyle = '#a9b0a0'; g.font = `500 ${S * 0.042}px Archivo, system-ui, sans-serif`; g.fillText(line, cx, S * 0.9);
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+  return b ? { bytes: new Uint8Array(await b.arrayBuffer()), png: 0 } : null;
+}
+
+// how fast this device runs the sound engine, for the time estimate
+function audCalibrate() {
+  const key = [st.aset.plane, st.aset.radio].join();
+  if (AUD.speed && AUD.speedKey === key) return AUD.speed;
+  try {
+    const p = planeOf(st.aset.plane), d = new SortieDSP(SR_A), n = 2400, L = new Float32Array(n), R = new Float32Array(n);
+    d.setParams(Object.assign(params(), { nEng: p.nEng, type: p.type, blades: p.blades, weight: p.weight / 100, bite: p.bite / 100, mph: p.mph, canopy: p.canopy || 0, startup: 0, live: 0, thunder: 0, fade: 1, amb: 1, throttle: 0.62, spdOv: 0.6 }));
+    d.start();
+    // warm up first so the engine runs at full speed, then time the best of three half-second runs
+    for (let i = 0; i < 20; i++) { d.render(L, R, n); d.outbox.length = 0; }
+    let best = 1e9; for (let r = 0; r < 3; r++) { const t0 = performance.now(); for (let i = 0; i < 10; i++) { d.render(L, R, n); d.outbox.length = 0; } best = Math.min(best, performance.now() - t0); }
+    AUD.speed = 0.5 / Math.max(0.001, best / 1000) / 1.35; AUD.speedKey = key;
+  } catch (e) { AUD.speed = 0; }
+  return AUD.speed;
+}
+const acShow = (title, line, pct) => { $('ar-card').hidden = false; $('ar-t').textContent = title; $('ar-s').textContent = line; $('ar-bar').style.width = (pct * 100).toFixed(1) + '%'; };
+
+async function renderAudio() {
+  if (AUD.job || VID.job) return;
+  const set = Object.assign({}, st.aset), dur = set.len * 60, kb = set.kbps;
+  const ecfg = { codec: 'mp4a.40.2', sampleRate: SR_A, numberOfChannels: 2, bitrate: kb * 1000 };
+  let ok = false; try { ok = typeof AudioEncoder !== 'undefined' && !!(await AudioEncoder.isConfigSupported(ecfg)).supported; } catch (e) {}
+  if (!ok) { acShow('This browser cannot make audio files', 'It needs AAC encoding: Safari on iOS 26 or later, or Chrome or Edge on a Mac or Windows computer.', 0); $('ar-stop').hidden = true; $('ar-done').hidden = true; return; }
+  const job = AUD.job = { t0: performance.now() }; AUD.cancel = false; AUD.files = [];
+  if (AUD.url) { URL.revokeObjectURL(AUD.url); AUD.url = null; } $('ar-pv').hidden = true; $('ar-pv').removeAttribute('src');
+  $('ar-done').hidden = true; $('ar-stop').hidden = false; $('aud-go').disabled = true; $('vid-go').disabled = true;
+  if (running) await toggle();
+  if (DIR.live) dirStopLive();
+  if (V.open) closeView();
+  const keepP = st.preset, keepPl = JSON.stringify({ nEng: st.nEng, type: st.type, blades: st.blades, weight: st.weight, bite: st.bite, mph: st.mph, canopy: st.canopy });
+  applyPlane(set.plane, true);
+  let wl = null; const wake = async () => { try { if (navigator.wakeLock && document.visibilityState === 'visible') wl = await navigator.wakeLock.request('screen'); } catch (e) {} };
+  const onVis = () => { if (document.visibilityState === 'visible') wake(); }; await wake(); document.addEventListener('visibilitychange', onVis);
+  let io = null, aenc = null;
+  const finish = () => { st.preset = keepP; Object.assign(st, JSON.parse(keepPl)); syncUI(); AUD.job = null; $('ar-stop').hidden = true; $('aud-go').disabled = false; $('vid-go').disabled = false; document.removeEventListener('visibilitychange', onVis); try { if (wl) wl.release(); } catch (e) {} try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) {} if (io) io.end(); };
+  const pl = planeOf(set.plane), mode = set.full ? 'full flight' : 'cruise';
+  const nParts = set.split ? Math.max(1, Math.ceil(dur / AUD.partSec - 1e-9)) : 1, stamp = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const album = `Sortie ${pl.name} ${mode}, ${lenLabel(set.len)}, ${stamp}`;
+  const fname = k => safeName(`Sortie ${pl.name} ${mode} ${lenShort(set.len)}` + (nParts > 1 ? ` part ${String(k).padStart(2, '0')}` : '')) + '.m4a';
+  try {
+    acShow('Planning the flight', 'Running the flight model.', 0); try { $('ar-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} await yieldNow();
+    await opfsClear();
+    io = opfsWriter(); if (io) { try { await io.open('probe.m4a'); await io.close('probe.m4a'); } catch (e) { io.end(); io = null; } }
+    if (!io) io = memWriter();
+    const cover = await coverArt(pl.name, `${mode === 'cruise' ? 'Cruise' : 'Full flight'}, ${lenLabel(set.len)}`).catch(() => null);
+    const seed = (Math.random() * 4294967295) >>> 0, R = mulberry(seed ^ 0x9e3779b9);
+    const cfg = flightCfg(Object.assign({}, set, { tod: 'night', layer: 'above' }));
+    const F = buildFlight(cfg, seed);
+    let radioOn = set.radio !== 'off';
+    if (radioOn) { acShow('Planning the flight', 'Loading the radio voices.', 0); try { await loadBank(); } catch (e) { radioOn = false; } }
+    const d = new SortieDSP(SR_A);
+    d.setParams(Object.assign(params(), { nEng: st.nEng, type: st.type, blades: st.blades, weight: st.weight / 100, bite: st.bite / 100, mph: st.mph, canopy: st.canopy || 0, startup: F.full ? 1 : 0, live: 0, thunder: 0, dive: 0, bank: 0, fade: 1, amb: 1 }));
+    if (!F.full) d.start();
+    // the encoder hands back packets; they queue here and are written between slices of rendering
+    let encErr = null; const pq = [];
+    aenc = new AudioEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); pq.push(M4A.raw(b)); }, error: e => { encErr = e; } });
+    aenc.configure(ecfg);
+    let part = 0, wr = null, last = null, made = 0;
+    const tagsFor = k => ({ nam: nParts > 1 ? `${pl.name} ${mode}, part ${k} of ${nParts}` : `${pl.name} ${mode}, ${lenLabel(set.len)}`, art: 'Sortie', alb: album, gen: 'Ambient', day: String(new Date().getFullYear()), trk: [k, nParts], pgap: 1, cover });
+    const openPart = async () => { part++; await io.open(fname(part)); wr = new M4A.Writer(io, { sr: SR_A, ch: 2, bps: kb * 1000, skip: part > 1 ? 1024 : 0, tags: tagsFor(part) }); if (part > 1 && last) wr.add(last); };
+    const closePart = async () => { wr.finish(); const f0 = await io.close(fname(part)), f = new File([f0], f0.name, { type: 'audio/mp4' }); AUD.files.push(f); made += f.size; wr = null; };
+    const drain = async () => {
+      while (pq.length) {
+        if (!wr) await openPart();
+        const p = pq.shift(); wr.add(p); last = p;
+        if (part < nParts && wr.n - (part > 1 ? 1 : 0) >= AUD.partSec * SR_A / 1024) await closePart();
+      }
+      if (io.err) throw new Error(io.err);
+    };
+    const n = 2400, L = new Float32Array(n), Rb = new Float32Array(n), total = Math.round(dur * SR_A);
+    const fIn = 6, fOut = Math.max(8, Math.min(45, dur * 0.05));
+    let ei = 0, si = 0, ri = 0, shut = false, lastY = performance.now();
+    for (let s0 = 0; s0 < total; s0 += n) {
+      const k = Math.min(n, total - s0), t = s0 / SR_A, s = flightAt(F, t);
+      d.setParams({ throttle: s.thr, spdOv: s.spd / MPS400, gnd: s.gnd, gs: s.spd, bank: s.bank / 30, rain: s.rain, wind: s.wind });
+      while (ei < F.ev.length && F.ev[ei].t <= t) { const e = F.ev[ei++]; if (e.n === 'start') d.start(); else if (e.n === 'gear' || e.n === 'flaps' || e.n === 'touch') d.event(e.n, e.a); }
+      if (F.full && !shut && t >= F.T.shut) { shut = true; d.event('shutdown'); }
+      while (si < F.strikes.length && F.strikes[si].t <= t) d.event('strike', F.strikes[si++].c);
+      // radio calls are voiced a few seconds before they are due
+      while (radioOn && ri < F.tx.length && F.tx[ri].t < t + 4) { const x = F.tx[ri++], pcm = txPCM(x.parts); if (pcm && x.t >= t) d.msg({ t: 'atc', d: radioize(pcm, atcFx(isMe(x.parts)), R, SR_A), delay: x.t - t }); }
+      const Lk = k === n ? L : L.subarray(0, k), Rk = k === n ? Rb : Rb.subarray(0, k);
+      d.render(Lk, Rk, k); d.outbox.length = 0;
+      if (t < fIn || t > dur - fOut - 1) for (let i = 0; i < k; i++) { const u = t + i / SR_A, g = Math.min(1, u / fIn, Math.max(0, (dur - u) / fOut)), gg = g * g * (3 - 2 * g); Lk[i] *= gg; Rk[i] *= gg; }
+      const pcm = new Float32Array(k * 2); pcm.set(Lk, 0); pcm.set(Rk, k);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: SR_A, numberOfFrames: k, numberOfChannels: 2, timestamp: Math.round(t * 1e6), data: pcm });
+      aenc.encode(ad); ad.close();
+      if (performance.now() - lastY > 150) {
+        if (AUD.cancel) throw new Error('cancelled');
+        if (encErr) throw encErr;
+        await drain();
+        while (aenc.encodeQueueSize > 24) { await yieldNow(); if (encErr) throw encErr; }
+        const el = (performance.now() - job.t0) / 1000, speed = t / Math.max(0.001, el), left = (dur - t) / Math.max(0.01, speed);
+        const ph = phaseName(F, t).toLowerCase();
+        acShow(`Making audio, ${ph}`, `${lenLabel(Math.floor(t / 60))} of ${lenLabel(set.len)}. ${speed.toFixed(0)}x real time, about ${lenLabel(Math.max(1, Math.round(left / 60)))} left.` + (nParts > 1 ? ` Track ${Math.min(part || 1, nParts)} of ${nParts}.` : ''), s0 / total);
+        lastY = performance.now(); await yieldNow(); lastY = performance.now();
+      }
+    }
+    acShow('Finishing', 'Writing the last track.', 1);
+    await aenc.flush(); if (encErr) throw encErr; aenc.close(); await drain();
+    if (wr) await closePart();
+    const el = (performance.now() - job.t0) / 1000, mb = AUD.files.reduce((a, f) => a + f.size, 0) / 1048576;
+    finish();
+    acShow('Audio ready', `${lenLabel(set.len)}` + (AUD.files.length > 1 ? ` in ${AUD.files.length} tracks` : '') + `, ${mb >= 1000 ? (mb / 1024).toFixed(2) + ' GB' : mb.toFixed(0) + ' MB'}, made in ${lenLabel(Math.max(1, Math.round(el / 60)))}.`, 1);
+    $('ar-done').hidden = false; $('ar-msg').textContent = '';
+  } catch (e) {
+    const got = AUD.files.length; finish();
+    if (String(e && e.message) === 'cancelled') { if (got) { acShow('Stopped', `${got} finished track${got > 1 ? 's' : ''} kept. The rest was not made.`, 0); $('ar-done').hidden = false; } else $('ar-card').hidden = true; return; }
+    const msg = e && e.message ? e.message : String(e), bg = /reclaim|background|closed|InvalidState/i.test(msg) || e && e.name === 'InvalidStateError';
+    acShow('Making the audio stopped', (bg ? 'The phone paused Sortie while it was in the background. Keep it open on screen until it finishes.' : msg + '.') + (got ? ` ${got} finished track${got > 1 ? 's are' : ' is'} kept.` : ''), 0);
+    $('ar-done').hidden = !got;
+  }
+}
+
+// save: the share sheet on phones (Save to Files, AirDrop), downloads on computers, Claude's downloads inside Claude
+async function audSave() {
+  const files = AUD.files; if (!files.length) return;
+  const msg = t => { $('ar-msg').textContent = t; };
+  if (IN_CLAUDE) {
+    const dl = await Promise.race([getDL(), new Promise(r => setTimeout(() => r(null), 3000))]);
+    if (!dl) { msg('Saving needs you signed in to Claude with Sortie open there.'); return; }
+    try { for (const f of files) await dl.save({ filename: f.name, data: f }); msg('Saved.'); } catch (e) { msg(e && e.code === 'too_large' ? 'Too large to save from inside Claude. Open Sortie on its own site instead.' : 'Saving was cancelled or is not available here.'); }
+    return;
+  }
+  try {
+    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); msg('Shared. Choose Save to Files or AirDrop them to your Mac, then add them to the Music app there.'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') { msg('Cancelled. Tap Save audio to try again.'); return; } }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 120000); await new Promise(r => setTimeout(r, 400)); }
+  msg(files.length > 1 ? `Downloading ${files.length} tracks.` : 'Downloaded.');
+}
+$('ar-stop').addEventListener('click', () => { AUD.cancel = true; });
+$('ar-save').addEventListener('click', audSave);
+$('ar-play').addEventListener('click', () => { const pv = $('ar-pv'); if (!AUD.files.length) return; if (!AUD.url) { AUD.url = URL.createObjectURL(AUD.files[0]); pv.src = AUD.url; } pv.hidden = !pv.hidden; });
+$('ar-discard').addEventListener('click', async () => { AUD.files = []; const pv = $('ar-pv'); pv.pause(); if (AUD.url) { URL.revokeObjectURL(AUD.url); AUD.url = null; } pv.removeAttribute('src'); pv.hidden = true; $('ar-card').hidden = true; await opfsClear(); });
+
+// ---------------- the form
+function audForm() {
+  $('aud-form').innerHTML = `<div class="opts"><div class="lbl"><label for="aud-len">Length</label> <span id="aud-lenv" class="lenv"></span></div><input type="range" id="aud-len" min="15" max="600" step="15"><div class="ticks" aria-hidden="true"><span>15 min</span><span>2 h</span><span>4 h</span><span>6 h</span><span>8 h</span><span>10 h</span></div></div>`
+    + segRow('full', 'Flight', [[0, 'Cruise only'], [1, 'Start-up to shutdown']])
+    + `<div class="opts"><div class="lbl"><label for="aud-plane">Aircraft</label></div><select id="aud-plane">${PRESETS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>`
+    + segRow('wx', 'Weather', WXS) + segRow('radio', 'Radio', [['off', 'Off'], ['rare', 'Quiet'], ['occ', 'Normal'], ['busy', 'Busy']])
+    + segRow('route', 'Route', [[0, 'Mostly straight'], [1, 'Some turns'], [2, 'Lots of vectors']])
+    + segRow('split', 'Tracks', [[1, 'One-hour tracks'], [0, 'One long track']]) + segRow('kbps', 'Quality', [[128, 'Standard'], [96, 'Smaller files']]);
+  $('aud-form').querySelectorAll('.seg[data-vs]').forEach(sg => { sg.dataset.as = sg.dataset.vs; delete sg.dataset.vs; });
+  audSync();
+}
+function audSync() {
+  const a = st.aset, r = $('aud-len'); if (!r) return;
+  r.value = a.len; r.style.setProperty('--v', ((a.len - 15) / 585 * 100).toFixed(1) + '%'); $('aud-lenv').textContent = lenLabel(a.len);
+  document.querySelectorAll('#aud-form .seg[data-as]').forEach(sg => { const k = sg.dataset.as; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(a[k]) === b.dataset.v)); });
+  const sel = $('aud-plane'); if (sel) sel.value = a.plane;
+  const mb = a.len * 60 * a.kbps / 8 / 1024, parts = a.split ? Math.ceil(a.len / 60) : 1;
+  const size = mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+  let line = (parts > 1 ? `${parts} tracks of up to an hour, about ${size} in all.` : `One track, about ${size}.`);
+  if (!a.split && mb > 200) line += ' Over 200 MB, so Apple Music’s Sync Library will not carry it to your iPhone. Choose One-hour tracks for that.';
+  const sp = AUD.speed && AUD.speedKey === [a.plane, a.radio].join() ? AUD.speed : 0;
+  if (sp) { const mins = Math.max(1, Math.round(a.len / sp)); line += ` Making it takes about ${lenLabel(mins)} on this device.`; }
+  if (a.len >= 120) line += ' Keep Sortie open on screen and plugged in while it works.';
+  $('aud-est').textContent = line;
+}
+$('aud-form').addEventListener('input', e => { if (e.target.id === 'aud-len') { st.aset.len = +e.target.value; audSync(); } });
+$('aud-form').addEventListener('change', e => { if (e.target.id === 'aud-len') save(); if (e.target.id === 'aud-plane') { st.aset.plane = e.target.value; save(); setTimeout(() => { audCalibrate(); audSync(); }, 30); } });
+$('aud-form').addEventListener('click', e => {
+  const b = e.target.closest('.seg[data-as] button'); if (!b) return;
+  const k = b.closest('.seg').dataset.as, raw = b.dataset.v; st.aset[k] = /^\d+$/.test(raw) ? +raw : raw; save(); audSync();
+  if (k === 'radio') setTimeout(() => { audCalibrate(); audSync(); }, 30);
+});
+$('aud-go').addEventListener('click', renderAudio);
+// measure this device once the tab is opened, so the estimate is real
+$('t-audio').addEventListener('click', () => setTimeout(() => { if (AUD.job) return; audCalibrate(); audSync(); setTimeout(() => { if (AUD.job) return; AUD.speed = 0; audCalibrate(); audSync(); }, 1500); }, 60));
+audForm();
+if (st.tab === 'audio') setTimeout(() => { audCalibrate(); audSync(); }, 400);
+
+if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
 if (inFrame) setMStat('off', 'Motion control is off. Inside Claude’s viewer the phone usually blocks motion sensors, so tap Use motion sensors to check, or use the touch stick.');
 }
 </script>
