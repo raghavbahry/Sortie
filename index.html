@@ -128,14 +128,72 @@ input[type=range]:disabled{opacity:.35}
 .opts .seg button{flex:0 1 auto;padding:0 14px;min-height:38px}
 </style>
 <nav class="tabs" aria-label="Sections">
-  <div class="wrap"><div class="seg" role="tablist" id="tablist">
+  <div class="wrap tabrow"><div class="seg" role="tablist" id="tablist">
     <button role="tab" id="t-flight" aria-controls="p-flight" aria-selected="true">Flight</button>
     <button role="tab" id="t-aircraft" aria-controls="p-aircraft" aria-selected="false">Aircraft</button>
     <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Export</button>
     <button role="tab" id="t-motion" aria-controls="p-motion" aria-selected="false">Motion</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
-  </div></div>
+  </div><button id="np-open" class="npbtn" hidden aria-label="Now playing"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="trk" cx="18" cy="18" r="16"/><circle class="prog" id="np-ring" cx="18" cy="18" r="16"/></svg><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button></div>
 </nav>
+<style>
+.tabrow{display:flex;align-items:center;gap:8px}
+.tabrow .seg{flex:1;min-width:0}
+.npbtn{flex:none;width:44px;height:44px;border-radius:50%;position:relative;display:grid;place-items:center;color:var(--ink)}
+.npbtn[hidden]{display:none}
+.npbtn svg{position:absolute;inset:0;width:44px;height:44px;transform:rotate(-90deg)}
+.npbtn circle{fill:none;stroke-width:2.5}
+.npbtn .trk{stroke:var(--line)}
+.npbtn .prog{stroke:var(--red);stroke-dasharray:100.5;stroke-dashoffset:100.5;stroke-linecap:round}
+.bars{display:flex;align-items:flex-end;gap:2px;height:14px}
+.bars i{width:3px;background:var(--ink);border-radius:1px;height:6px;animation:eq 1.1s ease-in-out infinite}
+.bars i:nth-child(2){animation-delay:-.45s;height:12px}
+.bars i:nth-child(3){animation-delay:-.8s;height:9px}
+@keyframes eq{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+.bars i{transform-origin:bottom}
+#nps{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom))}
+#nps[hidden]{display:none}
+.nps-head{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.nps-head h2{margin:0;font-size:17px;font-weight:600;color:var(--dim)}
+.nps-art{width:min(62vw,260px);aspect-ratio:1;margin:8px auto 18px;border-radius:14px;overflow:hidden;background:var(--deck)}
+.nps-art img{width:100%;height:100%;display:block;object-fit:cover}
+#nps-t{margin:0;font:700 24px/1.15 Archivo,sans-serif;font-stretch:112%}
+#nps-sub{margin-top:4px}
+.nps-ph{margin:14px 0 4px;font-weight:600;font-size:16px}
+.scrub{position:relative;margin-top:4px}
+.ticks2{position:relative;height:8px;margin-top:-10px;pointer-events:none}
+.ticks2 i{position:absolute;top:0;width:2px;height:8px;margin-left:-1px;background:var(--faint);border-radius:1px}
+.times{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
+.tport{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;margin-top:14px}
+.tport .btn{padding:0 8px}
+#nps-skip{width:100%;margin-top:12px}
+#nps-skip[hidden]{display:none}
+.nps-sec{margin-top:22px}
+.nps-sec h3{margin:0 0 8px;font-size:15px;color:var(--dim);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:38px;padding:0 14px;border-radius:19px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#1b201b;box-shadow:none}
+#nps-ext{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:0}
+#nps-ext .btn{padding:0 4px}
+#nps-ext .btn:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){.bars i{animation:none}}
+</style>
+<div id="nps" role="dialog" aria-modal="true" aria-labelledby="nps-t" hidden>
+  <div class="wrap">
+    <div class="nps-head"><h2>Now playing</h2><button class="btn" id="nps-close">Close</button></div>
+    <div class="nps-art"><img id="nps-img" alt=""></div>
+    <h3 id="nps-t"></h3>
+    <p class="hint" id="nps-sub"></p>
+    <p class="nps-ph" id="nps-ph" aria-live="polite"></p>
+    <div class="scrub"><input type="range" id="nps-pos" min="0" max="100" step="1" value="0" aria-label="Position in the flight"><div class="ticks2" id="nps-ticks" aria-hidden="true"></div>
+      <div class="times"><span id="nps-el">0:00</span><span id="nps-rem"></span></div></div>
+    <div class="tport"><button class="btn" id="nps-b30" aria-label="Back 30 seconds">−30 s</button><button class="btn pri" id="nps-pp">Pause</button><button class="btn" id="nps-f30" aria-label="Ahead 30 seconds">+30 s</button></div>
+    <button class="btn" id="nps-skip" hidden>Skip to cruise</button>
+    <div class="nps-sec" id="nps-chapw"><h3>Jump to</h3><div class="chips" id="nps-chaps"></div></div>
+    <div class="nps-sec"><h3>Make it longer</h3><div class="btns" id="nps-ext"><button class="btn" data-x="900">+15 min</button><button class="btn" data-x="1800">+30 min</button><button class="btn" data-x="3600">+1 h</button><button class="btn" data-x="7200">+2 h</button></div><p class="hint" id="nps-exth" aria-live="polite"></p></div>
+    <div class="btns nps-sec"><button class="btn" id="nps-view">Cockpit view</button><button class="btn" id="nps-stop">Stop</button></div>
+  </div>
+</div>
 
 <style>
 .ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
@@ -145,17 +203,6 @@ input[type=range]:disabled{opacity:.35}
 .ev button:active{background:var(--deck)}
 .ev button[aria-pressed=true]{background:var(--red);box-shadow:none;color:#fff}
 .ev button[aria-pressed=true] small{color:#ffe2dd}
-</style>
-<div id="np" hidden><div class="wrap np-in"><div class="np-txt"><b id="np-t"></b><span id="np-s" aria-live="off"></span></div><button class="btn" id="np-view">Cockpit</button><button class="btn pri" id="np-stop">Stop</button></div></div>
-<style>
-#np{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--deck);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
-#np[hidden]{display:none}
-.np-in{display:flex;align-items:center;gap:10px}
-.np-txt{flex:1;min-width:0}
-#np-t{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#np-s{display:block;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-#np .btn{min-height:40px;padding:0 14px}
-body.np-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </style>
 <main class="wrap">
 <section class="panel" id="p-flight" role="tabpanel" aria-labelledby="t-flight">
@@ -3334,8 +3381,13 @@ const media = () => {
   try {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: DIR.listen ? DIR.listen.name : 'Sortie', artist: DIR.listen ? 'Sortie' : preName(), album: 'Cockpit soundscape' });
-    navigator.mediaSession.setActionHandler('play', () => { if (!running) toggle(); });
-    navigator.mediaSession.setActionHandler('pause', () => { if (running) toggle(); });
+    navigator.mediaSession.setActionHandler('play', () => { if (DIR.listen) listenResume(); else if (!running) toggle(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (DIR.listen) listenPause(); else if (running) toggle(); });
+    // a flight being listened to gets a lock-screen scrubber and skip buttons
+    const sk = (k, f) => { try { navigator.mediaSession.setActionHandler(k, DIR.listen ? f : null); } catch (e) {} };
+    sk('seekbackward', d => dirSeek(dirNow() - (d && d.seekOffset || 30)));
+    sk('seekforward', d => dirSeek(dirNow() + (d && d.seekOffset || 30)));
+    sk('seekto', d => { if (d && d.seekTime != null) dirSeek(d.seekTime); });
   } catch (e) {}
 };
 const setHead = (txt, live) => { $('hstat').textContent = txt; $('hdot').classList.toggle('live', !!live); };
@@ -3350,7 +3402,7 @@ async function toggle() {
     lastTm = performance.now();
   } else {
     send({ t: 'stop' }); running = false; wake(false); setTimer(0);
-    if (DIR.listen) { DIR.listen = null; if (DIR.live) dirStopLive(); npHide(); }
+    if (DIR.listen) { DIR.listen = null; if (DIR.live) dirStopLive(); npHide(); npClose(); }
     setHead('Shutting down', false); $('detail').textContent = '';
   }
   $('contact').classList.toggle('on', running);
@@ -5912,7 +5964,7 @@ function planHands(F, R) {
 const pick_ = (R, a) => a[Math.floor(R() * a.length)];
 // where the left hand is going, and how far along it is: 0 on the throttle, 1 at the target
 function handAt(F, t, st_) {
-  const H = F.hands; let i = st_.hi || 0;
+  const H = F.hands; if (!H || !H.length) return null; let i = Math.min(st_.hi || 0, H.length - 1);
   while (i + 1 < H.length && H[i + 1].t <= t) i++; while (i > 0 && H[i].t > t) i--; st_.hi = i;
   const h = H[i]; if (!h || t < h.t) return null;
   const x = t - h.t, go = 0.55, back = 0.6;
@@ -5921,7 +5973,7 @@ function handAt(F, t, st_) {
 }
 
 // ---------------------------------------------------------------- live autopilot: fly a plan with the live engine
-const DIR = { live: false, F: null, t0: 0, ev: 0, sk: 0, tx: 0, li: {}, cur: null, lastSend: 0, full: false, listen: null, lastTick: 0 };
+const DIR = { live: false, F: null, t0: 0, ev: 0, sk: 0, tx: 0, li: {}, cur: null, lastSend: 0, full: false, listen: null, lastTick: 0, segs: [], si: 0, total: 0, base: null, cfg: null, eng: false, paused: 0, chap: [], lvl: 0, cut: 0, shut: 0 };
 const MPS400 = 400 * 0.44704;
 const planeOf = id => PRESETS.find(p => p.id === id) || PRESETS[0];
 // a cruise-only plan built from the sliders, for the Autopilot button
@@ -5929,10 +5981,45 @@ function cruiseCfg() {
   const r = st.rain / 100;
   return { pl: Object.assign({}, planeOf(st.preset === 'custom' ? 'spit' : st.preset), { nEng: st.nEng }), dur: 3600, mode: 'cruise', scene: V.scene === 'auto' ? 'night' : V.scene, weather: { kind: 'waves', rain: [r * 0.4, r], storm: st.thunder / 100, turb: st.wind / 100 }, dens: st.atc.density, busy: 1, thr: st.throttle / 100, layer: 'above' };
 }
+// A live flight is a list of pieces: [plan, from, to] laid end to end on one timeline. "Make it longer" slots
+// extra cruise pieces in (before the descent, or at the end of a cruise flight); the sound blends from one piece
+// to the next over BLEND seconds, so nothing restarts.
+const BLEND = 20;
+const segEnd = g => g.off + (g.b - g.a);
+function dirRelay() { let o = 0; for (const g of DIR.segs) { g.off = o; o += g.b - g.a; } DIR.total = o; DIR.chap = dirChapters(); }
+function dirSegAt(s) { const S = DIR.segs; let i = 0; while (i < S.length - 1 && s >= segEnd(S[i])) i++; return i; }
+function dirNow(now) { return ((DIR.paused || now || performance.now()) - DIR.t0) / 1000; }
+// move the event, lightning and radio pointers to plan time t without firing anything that was skipped
+function dirSkipTo(F, t) {
+  DIR.ev = 0; while (DIR.ev < F.ev.length && F.ev[DIR.ev].t <= t) DIR.ev++;
+  DIR.sk = 0; while (DIR.sk < F.strikes.length && F.strikes[DIR.sk].t <= t) DIR.sk++;
+  DIR.tx = 0; while (DIR.tx < F.tx.length && F.tx[DIR.tx].t <= t) DIR.tx++;
+  DIR.li = {}; V.hi = {}; V.li = {}; // per-plan pointers used by the cockpit view
+}
+const engWant = (F, t) => !F.full || (t >= F.T.start && t < F.T.shut);
+// put the engine where the plan has it, straight away: no start-up cough when jumping ahead
+function dirEngine(F, t) {
+  const want = engWant(F, t);
+  if (want && !DIR.eng) { const s = flightAt(F, t); send({ t: 'p', p: { startup: 0, throttle: s.thr, spdOv: s.spd / MPS400, gnd: s.gnd, gs: s.spd } }); send({ t: 'start' }); send({ t: 'p', p: { startup: 1 } }); }
+  else if (!want && DIR.eng) send({ t: 'stop' });
+  DIR.eng = want; DIR.shut = F.full && t >= F.T.shut ? 1 : 0;
+}
+// chapters of the flight on the session timeline
+function dirChapters() {
+  const B = DIR.base; if (!B || !B.full) return [];
+  const T = B.T, at = t => { const g = DIR.segs.find(g => g.F === B && t >= g.a && t < g.b + 0.001); return g ? g.off + (t - g.a) : null; };
+  return [['Start-up', 0], ['Taxi', T.taxi], ['Take-off', T.line], ['Climb', T.lift], ['Cruise', DIR.lvl], ['Descent', T.desc], ['Landing', T.fin], ['Taxi in', T.in0], ['Shutdown', T.shut]]
+    .map(([n, t]) => ({ n, s: at(t) })).filter(c => c.s != null);
+}
 async function dirStartLive(cfg) {
   cfg = cfg || cruiseCfg();
   const F = buildFlight(cfg, (Math.random() * 4294967295) >>> 0);
-  DIR.F = F; V.F = F; DIR.full = F.full; DIR.ev = 0; DIR.sk = 0; DIR.tx = 0; DIR.li = {}; DIR.lastTick = 0; V.li = {}; V.hi = {};
+  DIR.F = F; V.F = F; DIR.full = F.full; DIR.ev = 0; DIR.sk = 0; DIR.tx = 0; DIR.li = {}; DIR.lastTick = 0; DIR.paused = 0; DIR.shut = 0;
+  DIR.cfg = cfg; DIR.base = F; DIR.segs = [{ F, a: 0, b: F.D, off: 0 }]; DIR.si = 0; DIR.eng = !F.full;
+  // when the climb levels off: the start of the cruise chapter
+  DIR.lvl = F.full ? (() => { for (let t = F.T.lift + 30; t < F.T.desc - 30; t += 2) { const a0 = flightAt(F, t).alt; if (a0 > 300 && Math.abs(flightAt(F, t + 20).alt - a0) < 12) return t; } return F.T.c0 + 60; })() : 0;
+  DIR.cut = F.full ? Math.max(F.T.c0 + 2 * BLEND, F.T.desc - 2) : F.D;
+  dirRelay();
   V.todA = cfg.scene; V.todB = cfg.scene2 || cfg.scene; V.tod = cfg.scene2 ? 0 : null;
   if (st.atc.on) loadBank().catch(() => {});
   if (F.full) { if (!running) await toggle(); send({ t: 'p', p: { amb: 1, startup: 1 } }); send({ t: 'stop' }); }
@@ -5942,32 +6029,70 @@ async function dirStartLive(cfg) {
 }
 function dirStopLive() {
   if (DIR.listen) { DIR.listen = null; npHide(); }
-  DIR.live = false; DIR.cur = null; V.F = null; V.fs = null; V.dirBank = null; V.hdg = 0; V.tod = null;
-  send({ t: 'p', p: { amb: 0, spdOv: -1, gnd: 0, gs: 0 } }); push();
+  DIR.live = false; DIR.cur = null; DIR.paused = 0; V.F = null; V.fs = null; V.dirBank = null; V.hdg = 0; V.tod = null;
+  send({ t: 'p', p: { amb: 0, spdOv: -1, gnd: 0, gs: 0, startup: 1 } }); push();
   const b = $('v-auto'); if (b) b.setAttribute('aria-pressed', 'false');
 }
+function dirSeek(s) {
+  if (!DIR.live || !DIR.segs.length) return;
+  s = Math.max(0, Math.min(DIR.total - 2, s));
+  const now = performance.now(); DIR.t0 = (DIR.paused || now) - s * 1000;
+  const i = dirSegAt(s), g = DIR.segs[i], t = g.a + (s - g.off);
+  DIR.si = i; DIR.F = V.F = g.F; dirSkipTo(g.F, t); dirEngine(g.F, t); DIR.lastSend = 0; DIR.lastTick = now;
+}
+// where extra cruise can go right now, or why it can't
+function dirExtendSpot() {
+  if (!DIR.live || !DIR.segs.length) return { ok: false, why: 'Nothing is playing.' };
+  const S = DIR.segs, s = dirNow(), last = S[S.length - 1];
+  if (!DIR.base.full) return s < DIR.total - BLEND - 5 ? { ok: true } : { ok: false, why: 'Too close to the end to add more.' };
+  const edge = S.length === 1 ? DIR.cut : last.off;
+  return s < edge - BLEND - 5 ? { ok: true } : { ok: false, why: 'Already descending, so it is too late to add cruise to this flight.' };
+}
+function dirExtend(sec) {
+  if (!dirExtendSpot().ok) return false;
+  const c = DIR.cfg, C = buildFlight(Object.assign({}, c, { mode: 'cruise', dur: sec + 70, scene: c.scene2 || c.scene, scene2: null }), (Math.random() * 4294967295) >>> 0);
+  const piece = { F: C, a: 40, b: 40 + sec, off: 0 }, S = DIR.segs;
+  // fly the extra cruise at the height the flight is already at, so the join is level
+  const prev = !DIR.base.full ? S[S.length - 1] : S.length === 1 ? { F: DIR.base, b: DIR.cut } : S[S.length - 2];
+  const dA = flightAt(prev.F, prev.b).alt - flightAt(C, piece.a).alt; for (let k = 0; k < C.A.alt.length; k++) C.A.alt[k] += dA;
+  if (!DIR.base.full) S.push(piece);
+  else if (S.length === 1) { const B = DIR.base; S.splice(0, 1, { F: B, a: 0, b: DIR.cut, off: 0 }, piece, { F: B, a: DIR.cut, b: B.D, off: 0 }); }
+  else S.splice(S.length - 1, 0, piece);
+  dirRelay();
+  return true;
+}
+function blendState(a, b, w) {
+  const o = Object.assign({}, a), L = k => a[k] + (b[k] - a[k]) * w;
+  for (const k of ['alt', 'bank', 'pitch', 'spd', 'thr', 'ur', 'up', 'rain', 'wind']) o[k] = L(k);
+  o.hdg = a.hdg + wrap180(b.hdg - a.hdg) * w; return o;
+}
 function dirTick(now) {
-  if (!DIR.live || !DIR.F) return;
-  const F = DIR.F, t = (now - DIR.t0) / 1000;
-  if (t > F.D) { if (DIR.listen) { listenStop(); return; } if (F.full) { dirStopLive(); if (running) toggle(); } else dirStartLive(); return; }
-  // back from the lock screen or another app: catch up quietly instead of firing everything that was missed
-  if (DIR.lastTick && now - DIR.lastTick > 3000) {
-    while (DIR.ev < F.ev.length && F.ev[DIR.ev].t <= t) { if (F.ev[DIR.ev].n === 'start') send({ t: 'start' }); DIR.ev++; }
-    while (DIR.sk < F.strikes.length && F.strikes[DIR.sk].t <= t) DIR.sk++;
-    while (DIR.tx < F.tx.length && F.tx[DIR.tx].t <= t) DIR.tx++;
-  }
+  if (!DIR.live || !DIR.F || DIR.paused) return;
+  const s = (now - DIR.t0) / 1000;
+  if (s > DIR.total) { if (DIR.listen) { listenStop(); return; } if (DIR.full) { dirStopLive(); if (running) toggle(); } else dirStartLive(); return; }
+  let i = DIR.si; const back = DIR.lastTick && now - DIR.lastTick > 3000;
+  if (s >= segEnd(DIR.segs[i]) || s < DIR.segs[i].off) i = dirSegAt(s);
+  const g = DIR.segs[i], F = g.F, t = g.a + (s - g.off);
+  // into the next piece, or back from the lock screen: catch up quietly instead of firing what was missed
+  if (i !== DIR.si || back) { DIR.si = i; DIR.F = V.F = F; dirSkipTo(F, t - 0.05); dirEngine(F, t); }
   DIR.lastTick = now;
-  const s = DIR.cur = V.fs = flightAt(F, t); V.ft = t;
-  if (F.cfg.scene2) V.tod = sstep((t / F.D - 0.15) / 0.7);
-  if (now - DIR.lastSend > 100) { DIR.lastSend = now; send({ t: 'p', p: { throttle: s.thr, spdOv: s.spd / MPS400, gnd: s.gnd, gs: s.spd, bank: s.bank / 30, rain: s.rain, wind: s.wind, thunder: 0, live: 0 } }); }
+  let fs = flightAt(F, t);
+  const nx = DIR.segs[i + 1], e = segEnd(g);
+  if (nx && s > e - BLEND) {
+    // ease into the next piece; any change of heading is flown as a banked turn
+    const x = (s - (e - BLEND)) / BLEND, b2 = flightAt(nx.F, nx.a - (e - s)), dh = wrap180(b2.hdg - fs.hdg), rate = dh * 30 * x * x * (1 - x) * (1 - x) / BLEND;
+    fs = blendState(fs, b2, sstep(x)); fs.bank += Math.max(-28, Math.min(28, rate * 7));
+  }
+  DIR.cur = V.fs = fs; V.ft = t;
+  if (DIR.cfg && DIR.cfg.scene2) V.tod = sstep((s / DIR.total - 0.15) / 0.7);
+  if (now - DIR.lastSend > 100) { DIR.lastSend = now; send({ t: 'p', p: { throttle: fs.thr, spdOv: fs.spd / MPS400, gnd: fs.gnd, gs: fs.spd, bank: fs.bank / 30, rain: fs.rain, wind: fs.wind, thunder: 0, live: 0 } }); }
   const la = lookAt(F, t, DIR.li, trafficLook); V.tyaw = la[0]; V.tpitch = la[1];
   while (DIR.ev < F.ev.length && F.ev[DIR.ev].t <= t) {
-    const e = F.ev[DIR.ev++];
-    if (e.n === 'start') send({ t: 'start' });
-    else if (e.n === 'gear' || e.n === 'flaps' || e.n === 'touch') send({ t: 'ev', n: e.n, a: e.a });
+    const ev = F.ev[DIR.ev++];
+    if (ev.n === 'start') { send({ t: 'start' }); DIR.eng = true; }
+    else if (ev.n === 'gear' || ev.n === 'flaps' || ev.n === 'touch') send({ t: 'ev', n: ev.n, a: ev.a });
   }
-  if (F.full && F.T.shut && t >= F.T.shut && !DIR.shut) { DIR.shut = 1; send({ t: 'ev', n: 'shutdown' }); }
-  if (t < 1) DIR.shut = 0;
+  if (F.full && F.T.shut && t >= F.T.shut && !DIR.shut) { DIR.shut = 1; DIR.eng = false; send({ t: 'ev', n: 'shutdown' }); }
   while (DIR.sk < F.strikes.length && F.strikes[DIR.sk].t <= t) { const k = F.strikes[DIR.sk++]; V.nextAz = k.az; send({ t: 'ev', n: 'strike', a: k.c }); }
   // radio a little ahead so it starts on time
   while (DIR.tx < F.tx.length && F.tx[DIR.tx].t <= t + 1.5) {
@@ -6478,10 +6603,10 @@ function memWriter() {
 }
 
 // cover art: the instrument-dial propeller, the aircraft and the length
-async function coverArt(plane, line) {
+async function coverArt(plane, line, bare) {
   const S = 600, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
   g.fillStyle = '#1f251f'; g.fillRect(0, 0, S, S);
-  const cx = S / 2, cy = S * 0.42, r = S * 0.27;
+  const cx = S / 2, cy = bare ? S / 2 : S * 0.42, r = S * 0.27;
   g.strokeStyle = '#ece7d8'; g.lineWidth = S * 0.016; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
   for (let i = 0; i < 21; i++) { const a = (-135 + i * 13.5) * Math.PI / 180, big = i % 5 === 0, l = S * (big ? 0.04 : 0.02), rr = r - S * 0.028; g.lineWidth = S * (big ? 0.009 : 0.005); g.beginPath(); g.moveTo(cx + Math.sin(a) * rr, cy - Math.cos(a) * rr); g.lineTo(cx + Math.sin(a) * (rr - l), cy - Math.cos(a) * (rr - l)); g.stroke(); }
   g.fillStyle = '#ece7d8';
@@ -6492,8 +6617,10 @@ async function coverArt(plane, line) {
     g.fill();
   }
   g.fillStyle = '#e2483b'; g.beginPath(); g.arc(cx, cy, S * 0.038, 0, 7); g.fill();
+  if (!bare) {
   g.fillStyle = '#ece7d8'; g.textAlign = 'center'; g.font = `700 ${S * 0.072}px Archivo, system-ui, sans-serif`; g.fillText(plane, cx, S * 0.83);
   g.fillStyle = '#a9b0a0'; g.font = `500 ${S * 0.042}px Archivo, system-ui, sans-serif`; g.fillText(line, cx, S * 0.9);
+  }
   const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
   return b ? { bytes: new Uint8Array(await b.arrayBuffer()), png: 0 } : null;
 }
@@ -6668,44 +6795,105 @@ audForm();
 if (st.tab === 'videos' || st.tab === 'audio') setTimeout(() => { audCalibrate(); audSync(); }, 400);
 
 // ---------------------------------------------------------------- listen: play a preset or your own flight live, sound only
-const fmtLong = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const fmtLong = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const NP = { drag: false, open: false, art: null, msg: '', msgT: 0 };
 async function listenStart(name) {
   if (VID.job || AUD.job) return;
   const set = Object.assign({}, st.vset, { len: st.aset.len });
-  const title = name || `${planeOf(set.plane).name}, ${set.full ? 'full flight' : 'cruise'}`;
+  const pl = planeOf(set.plane), title = name || `${pl.name}, ${set.full ? 'full flight' : 'cruise'}`;
   // wake the audio inside the tap, before the planning work
   try { if (!ctx) await initAudio(); else if (ctx.state !== 'running') await ctx.resume(); } catch (e) {}
   if (DIR.live) dirStopLive();
-  DIR.listen = { name: title, radio: set.radio !== 'off', len: set.len, planning: true };
+  DIR.listen = { name: title, sub: `${pl.name}, ${set.full ? 'start-up to shutdown' : 'cruise only'}`, radio: set.radio !== 'off', planning: true };
   npShow(); await yieldNow(); await new Promise(r => setTimeout(r, 30));
   if (!DIR.listen) return;
   applyPlane(set.plane);
   if (DIR.listen.radio) loadBank().catch(() => {});
   await dirStartLive(flightCfg(set));
-  DIR.listen = { name: title, radio: set.radio !== 'off', len: set.len };
-  npShow(); media();
+  DIR.listen.planning = false;
+  npShow(); media(); npArt(title, DIR.listen.sub);
 }
 function listenStop() {
-  const was = !!DIR.listen; DIR.listen = null;
+  const was = !!DIR.listen, paused = DIR.paused; DIR.listen = null;
   if (DIR.live) dirStopLive();
-  npHide(); if (was && running) toggle();
+  npHide(); npClose();
+  if (paused && ctx) ctx.resume().catch(() => {});
+  if (was && running) toggle();
 }
-function npShow() { $('np').hidden = false; document.body.classList.add('np-on'); npTick(); }
-function npHide() { $('np').hidden = true; document.body.classList.remove('np-on'); }
+async function listenPause() { if (!DIR.listen || DIR.paused) return; DIR.paused = performance.now(); try { await ctx.suspend(); } catch (e) {} npTick(); }
+async function listenResume() { if (!DIR.paused) return; DIR.t0 += performance.now() - DIR.paused; DIR.paused = 0; DIR.lastTick = performance.now(); try { await ctx.resume(); } catch (e) {} npTick(); }
+async function npArt(title, line) {
+  try {
+    const [bare, full] = await Promise.all([coverArt(title, line, true), coverArt(title, line)]); if (!DIR.listen) return;
+    for (const u of NP.urls || []) URL.revokeObjectURL(u);
+    const mk = c => URL.createObjectURL(new Blob([c.bytes], { type: 'image/jpeg' })); NP.urls = [mk(bare), mk(full)];
+    $('nps-img').src = NP.urls[0];
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Sortie', album: line, artwork: [{ src: NP.urls[1], sizes: '600x600', type: 'image/jpeg' }] });
+  } catch (e) {}
+}
+// the button in the top corner, and the Now playing screen behind it
+function npShow() { $('np-open').hidden = false; document.body.classList.add('np-on'); npTick(); }
+function npHide() { $('np-open').hidden = true; document.body.classList.remove('np-on'); }
+function npOpen() { if (!DIR.listen) return; NP.open = true; $('nps').hidden = false; document.body.style.overflow = 'hidden'; npChips(); npTick(); setTimeout(() => $('nps-close').focus(), 30); }
+function npClose() { NP.open = false; $('nps').hidden = true; if (!V.open) document.body.style.overflow = ''; }
+function npSay(t) { NP.msg = t; NP.msgT = performance.now(); npTick(); }
+function npChips() {
+  const ch = DIR.chap || [];
+  $('nps-chapw').hidden = !ch.length;
+  $('nps-chaps').innerHTML = ch.map((c, i) => `<button class="chip" data-i="${i}">${c.n}</button>`).join('');
+  $('nps-ticks').innerHTML = ch.slice(1).map(c => `<i style="left:${(c.s / DIR.total * 100).toFixed(2)}%"></i>`).join('');
+}
 function npTick() {
   const L = DIR.listen; if (!L) return;
-  $('np-t').textContent = L.name;
-  if (L.planning || !DIR.F) { $('np-s').textContent = 'Planning the flight.'; return; }
-  const t = Math.max(0, (performance.now() - DIR.t0) / 1000);
-  $('np-s').textContent = `${phaseName(DIR.F, Math.min(t, DIR.F.D))}, ${fmtLong(t)} of ${lenLabel(L.len)}`;
+  const ring = $('np-ring'), on = !L.planning && DIR.F && DIR.total;
+  const s = on ? Math.min(DIR.total, dirNow()) : 0, frac = on ? s / DIR.total : 0;
+  ring.style.strokeDashoffset = (100.5 * (1 - frac)).toFixed(1);
+  $('np-open').setAttribute('aria-label', `Now playing: ${L.name}`);
+  if (!NP.open) return;
+  $('nps-t').textContent = L.name; $('nps-sub').textContent = L.sub;
+  if (!on) { $('nps-ph').textContent = 'Planning the flight.'; return; }
+  const i = dirSegAt(s), g = DIR.segs[i], t = g.a + (s - g.off);
+  const extra = g.F !== DIR.base ? ', added time' : '';
+  $('nps-ph').textContent = (DIR.paused ? 'Paused. ' : '') + phaseName(g.F, Math.min(t, g.F.D)) + extra;
+  const r = $('nps-pos');
+  if (!NP.drag) { r.max = Math.floor(DIR.total); r.value = Math.floor(s); r.style.setProperty('--v', (frac * 100).toFixed(2) + '%'); $('nps-el').textContent = fmtLong(s); $('nps-rem').textContent = '−' + fmtLong(DIR.total - s); }
+  $('nps-pp').textContent = DIR.paused ? 'Play' : 'Pause';
+  const ch = DIR.chap || [], cr = ch.find(c => c.n === 'Cruise');
+  $('nps-skip').hidden = !(cr && s < cr.s - 5);
+  let cur = -1; ch.forEach((c, k) => { if (s >= c.s - 0.5) cur = k; });
+  $('nps-chaps').querySelectorAll('.chip').forEach((b, k) => b.setAttribute('aria-pressed', String(k === cur)));
+  const sp = dirExtendSpot();
+  $('nps-ext').querySelectorAll('button').forEach(b => { b.disabled = !sp.ok; });
+  const recent = NP.msg && performance.now() - NP.msgT < 6000;
+  $('nps-exth').textContent = recent ? NP.msg : sp.ok ? `Ends at ${fmtLong(DIR.total)}. ${DIR.base.full ? 'Extra time is cruise, slotted in before the descent.' : 'Extra time is more cruise.'} It carries on without a restart.` : sp.why;
+  try { if (navigator.mediaSession && navigator.mediaSession.setPositionState) navigator.mediaSession.setPositionState({ duration: DIR.total, position: Math.min(s, DIR.total), playbackRate: 1 }); } catch (e) {}
 }
 // keeps the flight going with the cockpit view closed (the frame loop handles it while the page is on screen)
-setInterval(() => { if (DIR.listen) npTick(); if (DIR.live && !V.open && !V.render && document.hidden) dirTick(performance.now()); }, 1000);
-$('np-stop').addEventListener('click', listenStop);
-$('np-view').addEventListener('click', () => { openView(); vSync(); vShowUI(true); });
+setInterval(() => { if (DIR.listen) npTick(); if (DIR.live && !V.open && !V.render && document.hidden) dirTick(performance.now()); }, 500);
+const npJump = s => { if (!DIR.listen || DIR.listen.planning) return; dirSeek(s); npTick(); };
+$('np-open').addEventListener('click', npOpen);
+$('nps-close').addEventListener('click', npClose);
+$('nps').addEventListener('keydown', e => { if (e.key === 'Escape') npClose(); });
+$('nps-pos').addEventListener('input', e => {
+  NP.drag = true; const v = +e.target.value; e.target.style.setProperty('--v', (v / DIR.total * 100).toFixed(2) + '%');
+  const i = dirSegAt(v), g = DIR.segs[i]; $('nps-el').textContent = fmtLong(v); $('nps-rem').textContent = phaseName(g.F, Math.min(g.F.D, g.a + v - g.off));
+});
+$('nps-pos').addEventListener('change', e => { NP.drag = false; npJump(+e.target.value); });
+$('nps-b30').addEventListener('click', () => npJump(dirNow() - 30));
+$('nps-f30').addEventListener('click', () => npJump(dirNow() + 30));
+$('nps-pp').addEventListener('click', () => DIR.paused ? listenResume() : listenPause());
+$('nps-skip').addEventListener('click', () => { const c = (DIR.chap || []).find(c => c.n === 'Cruise'); if (c) npJump(c.s); });
+$('nps-chaps').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) npJump(DIR.chap[+b.dataset.i].s); });
+$('nps-ext').addEventListener('click', e => {
+  const b = e.target.closest('button[data-x]'); if (!b || !DIR.listen) return;
+  const sec = +b.dataset.x; b.disabled = true;
+  setTimeout(() => { const ok = dirExtend(sec); npChips(); npSay(ok ? `Added ${lenLabel(sec / 60)}. Now ends at ${fmtLong(DIR.total)}.` : dirExtendSpot().why); }, 20);
+});
+$('nps-view').addEventListener('click', () => { npClose(); openView(); vSync(); vShowUI(true); });
+$('nps-stop').addEventListener('click', listenStop);
 $('vid-listen').addEventListener('click', () => listenStart());
 
-if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
+if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, dirSeek, dirExtend, dirTick, dirNow, dirExtendSpot, listenStart, listenPause, listenResume, NP, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
 if (inFrame) setMStat('off', 'Motion control is off. Inside Claude’s viewer the phone usually blocks motion sensors, so tap Use motion sensors to check, or use the touch stick.');
 }
 </script>
