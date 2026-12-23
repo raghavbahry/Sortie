@@ -131,7 +131,7 @@ input[type=range]:disabled{opacity:.35}
   <div class="wrap tabrow"><div class="seg" role="tablist" id="tablist">
     <button role="tab" id="t-flight" aria-controls="p-flight" aria-selected="true">Flight</button>
     <button role="tab" id="t-aircraft" aria-controls="p-aircraft" aria-selected="false">Aircraft</button>
-    <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Export</button>
+    <button role="tab" id="t-videos" aria-controls="p-videos" aria-selected="false">Library</button>
     <button role="tab" id="t-motion" aria-controls="p-motion" aria-selected="false">Motion</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
   </div><button id="np-open" class="npbtn" hidden aria-label="Now playing"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="trk" cx="18" cy="18" r="16"/><circle class="prog" id="np-ring" cx="18" cy="18" r="16"/></svg><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button></div>
@@ -251,6 +251,14 @@ input[type=range]:disabled{opacity:.35}
 #vid-form select{width:100%;min-height:44px;border-radius:12px;background:var(--deck);color:var(--ink);border:0;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font:inherit;font-size:15px}
 #vid-form .opts,#vid-out .opts{margin-top:10px}
 #setup{scroll-margin-top:84px}
+.hrow{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.hbadge{font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:11px;white-space:nowrap}
+.hb1{background:var(--red);color:#fff}
+.hb2,.hb3{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink)}
+.hc.pinned{padding-left:14px;border-left:3px solid var(--line)}
+.hc.pinned.hr1{border-left-color:var(--red)}
+.hc.pinned.hr2,.hc.pinned.hr3{border-left-color:var(--ink)}
+#hist-empty[hidden],#hist-clear[hidden]{display:none}
 .subh{margin-top:18px!important;font-size:17px!important}
 #vid-cap{margin-top:6px;color:var(--ink)}
 #vid-cap:empty{display:none}
@@ -291,6 +299,8 @@ input[type=range]:disabled{opacity:.35}
     <div id="ar-done" hidden><div class="btns"><button class="btn pri" id="ar-save">Save audio</button><button class="btn" id="ar-play">Play it here</button><button class="btn" id="ar-discard">Discard</button></div><p class="hint" id="ar-msg"></p></div>
     <audio id="ar-pv" controls hidden></audio>
   </div>
+  <div class="grp" id="hist-fav-g" hidden><h2>Favourites</h2><p class="lead">The three you have listened to longest. They move as you play.</p><div class="rlist" id="hist-fav"></div></div>
+  <div class="grp"><h2>Recently played</h2><div class="rlist" id="hist-list"></div><p class="hint" id="hist-empty">Nothing yet. Tap Listen on a preset below, or start the engine on the Flight tab, and it shows up here.</p><div class="btns"><button class="btn" id="hist-clear" hidden>Clear history</button></div></div>
   <div class="grp" id="outset">
     <h2>Length and quality</h2>
     <p class="lead">Set these first. The presets and your own flight both use them.</p>
@@ -6558,7 +6568,7 @@ $('recipes').addEventListener('click', e => {
   // a preset sets the flight; length and quality stay as set above
   const fl = Object.assign({}, p.set); delete fl.len; delete fl.q; delete fl.detail;
   Object.assign(st.vset, fl); applyPlane(st.vset.plane); save(); vidForm(); if (typeof audRecal === 'function') audRecal();
-  if (b.dataset.a === 'listen') listenStart(p.name); else if (b.dataset.a === 'go') renderVideo(p.name); else if (b.dataset.a === 'aud') renderAudio(p.name); else $('setup').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (b.dataset.a === 'listen') listenStart(p.name, 'pre:' + p.id); else if (b.dataset.a === 'go') renderVideo(p.name); else if (b.dataset.a === 'aud') renderAudio(p.name); else $('setup').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 vidForm(); vidPresets();
 if (!IN_CLAUDE) document.querySelectorAll('.in-claude').forEach(e => e.remove());
@@ -6797,14 +6807,15 @@ if (st.tab === 'videos' || st.tab === 'audio') setTimeout(() => { audCalibrate()
 // ---------------------------------------------------------------- listen: play a preset or your own flight live, sound only
 const fmtLong = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 const NP = { drag: false, open: false, art: null, msg: '', msgT: 0 };
-async function listenStart(name) {
+async function listenStart(name, key, sub) {
   if (VID.job || AUD.job) return;
   const set = Object.assign({}, st.vset, { len: st.aset.len });
-  const pl = planeOf(set.plane), title = name || `${pl.name}, ${set.full ? 'full flight' : 'cruise'}`;
+  const pl = planeOf(set.plane), own = !key, title = name || `${pl.name}, ${set.full ? 'full flight' : 'cruise'}`;
+  key = key || ownKey(set); sub = sub || (own ? ownSub(set) : `${pl.name}, ${set.full ? 'start-up to shutdown' : 'cruise only'}`);
   // wake the audio inside the tap, before the planning work
   try { if (!ctx) await initAudio(); else if (ctx.state !== 'running') await ctx.resume(); } catch (e) {}
   if (DIR.live) dirStopLive();
-  DIR.listen = { name: title, sub: `${pl.name}, ${set.full ? 'start-up to shutdown' : 'cruise only'}`, radio: set.radio !== 'off', planning: true };
+  DIR.listen = { name: title, sub, key, set: flightOf(set), radio: set.radio !== 'off', planning: true };
   npShow(); await yieldNow(); await new Promise(r => setTimeout(r, 30));
   if (!DIR.listen) return;
   applyPlane(set.plane);
@@ -6893,7 +6904,89 @@ $('nps-view').addEventListener('click', () => { npClose(); openView(); vSync(); 
 $('nps-stop').addEventListener('click', listenStop);
 $('vid-listen').addEventListener('click', () => listenStart());
 
-if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, dirSeek, dirExtend, dirTick, dirNow, dirExtendSpot, listenStart, listenPause, listenResume, NP, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
+// ---------------------------------------------------------------- history: the last 30 things played, and the three most played
+// Every two seconds this notes what is playing (a preset or your own flight via Listen, or the engine on the Flight tab)
+// and adds the listening time to it. Favourites are ranked by time listened, so they move as you play.
+const HIST_KEEP = 60, HIST_SHOW = 30, HIST_MIN = 20; // a play counts after 20 seconds
+if (!st.hist || !st.hist.items) st.hist = { items: {} };
+const HST = { key: null, t: 0, acc: 0, counted: false, lastSave: 0, sig: '', clearArm: 0 };
+const FLIGHT_KEYS = ['full', 'plane', 'tod', 'wx', 'layer', 'radio', 'route'];
+const lbl = (list, id) => ((list.find(o => String(o[0]) === String(id)) || [0, String(id)])[1]);
+const RADIO_N = { off: 'radio off', rare: 'quiet radio', occ: 'normal radio', busy: 'busy radio' };
+const ownKey = set => 'own:' + FLIGHT_KEYS.map(k => set[k]).join('|');
+const ownSub = set => `${lbl(TODS, set.tod)}, ${lbl(WXS, set.wx).toLowerCase()}, ${RADIO_N[set.radio] || 'radio'}`;
+const flightOf = set => { const o = {}; FLIGHT_KEYS.forEach(k => { o[k] = set[k]; }); return o; };
+// what is playing right now, as a history entry
+function histNow() {
+  if (VID.job || AUD.job || V.render) return null;
+  const L = DIR.listen;
+  if (L) return L.planning || DIR.paused || !running ? null : { key: L.key, name: L.name, sub: L.sub, kind: 'listen', set: L.set };
+  if (running) return { key: 'eng:' + st.preset, name: preName(), sub: 'Engine on the Flight tab', kind: 'eng', plane: st.preset };
+  return null;
+}
+function histTouch(c) {
+  const I = st.hist.items, it = I[c.key] || (I[c.key] = { key: c.key, plays: 0, secs: 0, first: Date.now() });
+  Object.assign(it, { name: c.name, sub: c.sub, kind: c.kind, set: c.set || null, plane: c.plane || null, last: Date.now() });
+  const keys = Object.keys(I).sort((a, b) => I[b].last - I[a].last);
+  keys.slice(HIST_KEEP).forEach(k => { if (k !== c.key) delete I[k]; });
+}
+function histTick() {
+  const now = performance.now(), cur = histNow(), key = cur ? cur.key : null;
+  if (key !== HST.key) { if (HST.key) save(); HST.key = key; HST.t = now; HST.acc = 0; HST.counted = false; if (cur) histTouch(cur); }
+  else if (cur) {
+    const it = st.hist.items[key], dt = Math.min(10, (now - HST.t) / 1000); HST.t = now;
+    if (it) { it.secs += dt; it.last = Date.now(); HST.acc += dt; if (!HST.counted && HST.acc >= HIST_MIN) { it.plays++; HST.counted = true; } }
+  }
+  if (now - HST.lastSave > 30000) { HST.lastSave = now; save(); }
+  histRender();
+}
+const durTxt = s => s < 60 ? 'under a minute' : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h` + (Math.round(s / 60) % 60 ? ` ${Math.round(s / 60) % 60} min` : '');
+const agoTxt = ms => { const m = (Date.now() - ms) / 60000; if (m < 2) return 'just now'; if (m < 60) return `${Math.round(m)} min ago`; const h = m / 60; if (h < 24) return `${Math.round(h)} h ago`; const d = Math.round(h / 24); return d === 1 ? 'yesterday' : `${d} days ago`; };
+const RANK = ['Favourite', 'Second favourite', 'Third favourite'];
+function histRanked() {
+  const I = st.hist.items;
+  return Object.values(I).filter(it => it.plays >= 1).sort((a, b) => b.secs - a.secs || b.plays - a.plays).slice(0, 3);
+}
+function histCard(it, rank, pinned) {
+  const playing = HST.key === it.key, stats = `${it.plays} play${it.plays === 1 ? '' : 's'}, ${durTxt(it.secs)} listened, ${playing ? 'playing now' : 'last played ' + agoTxt(it.last)}`;
+  const badge = rank >= 0 ? `<span class="hbadge hb${rank + 1}">${RANK[rank]}</span>` : '';
+  return `<div class="rc hc${rank >= 0 ? ' hr' + (rank + 1) : ''}${pinned ? ' pinned' : ''}"><div class="hrow"><h3>${esc(it.name)}</h3>${badge}</div><p class="hint">${esc(it.sub || '')}</p><p class="rmeta">${stats}</p>`
+    + `<div class="btns">${playing ? `<button class="btn" data-hk="${esc(it.key)}" data-ha="open">Now playing</button>` : `<button class="btn pri" data-hk="${esc(it.key)}" data-ha="play">Play</button>`}</div></div>`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function histRender(force) {
+  if (st.tab !== 'videos' && !force) return;
+  const I = st.hist.items, top = histRanked(), rankOf = k => top.findIndex(t => t.key === k);
+  const recent = Object.values(I).filter(it => it.plays >= 1 || it.key === HST.key).sort((a, b) => b.last - a.last).slice(0, HIST_SHOW);
+  // redraw only when something a person would notice has changed, so a tap is never lost to a redraw
+  const sig = [HST.key, top.map(t => t.key + Math.round(t.secs / 60) + t.plays).join(), recent.map(r => r.key + Math.round(r.secs / 60) + r.plays + agoTxt(r.last)).join()].join('|');
+  if (sig === HST.sig && !force) return; HST.sig = sig;
+  $('hist-fav-g').hidden = !top.length;
+  $('hist-fav').innerHTML = top.map((it, i) => histCard(it, i, true)).join('');
+  $('hist-list').innerHTML = recent.map(it => histCard(it, rankOf(it.key), false)).join('');
+  $('hist-empty').hidden = recent.length > 0;
+  $('hist-clear').hidden = !recent.length;
+}
+function histPlay(key) {
+  const it = st.hist.items[key]; if (!it) return;
+  if (it.kind === 'listen' && it.set) { Object.assign(st.vset, it.set); applyPlane(st.vset.plane); save(); vidForm(); listenStart(it.name, it.key, it.sub); }
+  else { if (DIR.listen) listenStop(); if (it.plane && it.plane !== 'custom') applyPlane(it.plane); showTab('flight'); if (!running) toggle(); }
+}
+const histClick = e => {
+  const b = e.target.closest('button[data-hk]'); if (!b) return;
+  if (b.dataset.ha === 'open') npOpen(); else histPlay(b.dataset.hk);
+};
+$('hist-fav').addEventListener('click', histClick); $('hist-list').addEventListener('click', histClick);
+$('hist-clear').addEventListener('click', e => {
+  const b = e.currentTarget, now = performance.now();
+  if (now - HST.clearArm > 4000) { HST.clearArm = now; b.textContent = 'Tap again to clear'; setTimeout(() => { b.textContent = 'Clear history'; }, 4000); return; }
+  st.hist.items = {}; HST.key = null; HST.clearArm = 0; b.textContent = 'Clear history'; save(); histRender(true);
+});
+$('t-videos').addEventListener('click', () => setTimeout(() => histRender(true), 0));
+setInterval(histTick, 2000);
+histRender(true);
+
+if (location.protocol === 'file:' || location.hostname === 'localhost') window.__t = { V, st, push, send, vShowUI, DIR, VID, AUD, renderAudio, audSync, audCalibrate, M4A, dirSeek, dirExtend, dirTick, dirNow, dirExtendSpot, listenStart, listenPause, listenResume, NP, histTick, histRender, C3, renderVideo, buildFlight, flightAt, lookAt, trafficLook, viewFrame, vResize, glInit, flightCfg, applyPlane, SortieDSP, params, vFlash, vc, MPS400, tm, loadBank, txPCM, radioize, atcFx, isMe, RBANK, PRESET_FLIGHTS, sstep, get running() { return running; } };
 if (inFrame) setMStat('off', 'Motion control is off. Inside Claude’s viewer the phone usually blocks motion sensors, so tap Use motion sensors to check, or use the touch stick.');
 }
 </script>
